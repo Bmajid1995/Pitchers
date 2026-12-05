@@ -1,0 +1,1051 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import React, { useState, useEffect } from 'react';
+import { 
+  ViewType, 
+  FeedTab, 
+  User, 
+  Post, 
+  Article, 
+  Job, 
+  Conversation, 
+  Message,
+  PitchEvent, 
+  NotificationItem,
+  NavBadges,
+  SearchFilterType,
+  ComposerMode,
+  CommentReply,
+  Comment,
+  Project,
+  LegalSection
+} from './types';
+import { 
+  CURRENT_USER, 
+  INITIAL_POSTS, 
+  INITIAL_SUGGESTIONS, 
+  MOCK_ARTICLES, 
+  MOCK_JOBS, 
+  MOCK_CONVERSATIONS, 
+  MOCK_EVENTS, 
+  MOCK_NOTIFICATIONS, 
+  MOCK_USERS,
+  MOCK_PROJECTS 
+} from './data/mockData';
+import { 
+  getStoredPosts, 
+  saveStoredPosts, 
+  getStoredSuggestions, 
+  saveStoredSuggestions, 
+  getStoredCurrentUser, 
+  saveStoredCurrentUser,
+  getStoredJobs,
+  saveStoredJobs,
+  getStoredConversations,
+  saveStoredConversations,
+  getStoredEvents,
+  saveStoredEvents,
+  getStoredNotifications,
+  saveStoredNotifications,
+  getStoredProjects,
+  saveStoredProjects,
+} from './utils/storage';
+
+import { Sidebar } from './components/layout/Sidebar';
+import { TopHeader } from './components/layout/TopHeader';
+import { MobileBottomNav } from './components/layout/MobileBottomNav';
+import { PostComposer } from './components/feed/PostComposer';
+import { PostCard } from './components/feed/PostCard';
+import { CreatePostModal } from './components/feed/CreatePostModal';
+import { ShareModal } from './components/feed/ShareModal';
+import { EditProfileModal } from './components/profile/EditProfileModal';
+import { BookmarksModal } from './components/common/BookmarksModal';
+import { CreateStartupModal } from './components/profile/CreateStartupModal';
+import { PeopleSuggestions } from './components/sidebar/PeopleSuggestions';
+import { PromotionalWidget } from './components/sidebar/PromotionalWidget';
+import { RolesForYouWidget } from './components/sidebar/RolesForYouWidget';
+import { ArticlesSidebarWidget } from './components/sidebar/ArticlesSidebarWidget';
+import { FeedTabs } from './components/feed/FeedTabs';
+
+// Views
+import { ArticlesView } from './components/views/ArticlesView';
+import { JobsView } from './components/views/JobsView';
+import { MessagesView } from './components/views/MessagesView';
+import { NetworkView } from './components/views/NetworkView';
+import { EventsView } from './components/views/EventsView';
+import { SearchView } from './components/views/SearchView';
+import { ProfileView } from './components/views/ProfileView';
+import { SettingsView } from './components/views/SettingsView';
+import { CreateStartupPage } from './components/views/CreateStartupPage';
+import { MyCompaniesView } from './components/views/MyCompaniesView';
+import { LegalView } from './components/views/LegalView';
+
+export default function App() {
+  // Theme state
+  const [isDark, setIsDark] = useState<boolean>(() => {
+    try {
+      const savedTheme = localStorage.getItem('pitchers_theme_mode');
+      if (savedTheme) return savedTheme === 'dark';
+    } catch {}
+    return false;
+  });
+
+  // Current view & Feed tabs
+  const [currentView, setCurrentView] = useState<ViewType>('home');
+  const [previousView, setPreviousView] = useState<ViewType>('home');
+  const [feedTab, setFeedTab] = useState<FeedTab>('newest');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchFilter, setSearchFilter] = useState<SearchFilterType>('people');
+  
+  // Active Profile viewing
+  const [viewingProfileUser, setViewingProfileUser] = useState<User | null>(null);
+  const [profileVisitKey, setProfileVisitKey] = useState(0);
+
+  // Core Data States
+  const [currentUser, setCurrentUser] = useState<User>(getStoredCurrentUser);
+  const [posts, setPosts] = useState<Post[]>(getStoredPosts);
+  const [projects, setProjects] = useState<Project[]>(getStoredProjects);
+  const [suggestions, setSuggestions] = useState<User[]>(getStoredSuggestions);
+  const [articles, setArticles] = useState<Article[]>(MOCK_ARTICLES);
+  const [jobs, setJobs] = useState<Job[]>(getStoredJobs);
+  const [conversations, setConversations] = useState<Conversation[]>(getStoredConversations);
+  const [events, setEvents] = useState<PitchEvent[]>(getStoredEvents);
+  const [notifications, setNotifications] = useState<NotificationItem[]>(getStoredNotifications);
+
+  // Modals & UI states
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [isCreateStartupModalOpen, setIsCreateStartupModalOpen] = useState(false);
+  const [createInitialMode, setCreateInitialMode] = useState<ComposerMode | undefined>();
+  const [sharingPost, setSharingPost] = useState<Post | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [isProfilePublicView, setIsProfilePublicView] = useState(false);
+  const [isHeaderEditProfileOpen, setIsHeaderEditProfileOpen] = useState(false);
+  const [isBookmarksModalOpen, setIsBookmarksModalOpen] = useState(false);
+  const [activeCompanyProject, setActiveCompanyProject] = useState<Project | null>(null);
+  const [initialJobIdForJobsView, setInitialJobIdForJobsView] = useState<string | undefined>();
+  const [activeLegalSection, setActiveLegalSection] = useState<LegalSection>('terms');
+
+  // Articles state for synced right-side category grid & reader
+  const [selectedArticleCategory, setSelectedArticleCategory] = useState<string>('All');
+  const [activeArticleForReader, setActiveArticleForReader] = useState<Article | null>(null);
+  const [savedArticleIds, setSavedArticleIds] = useState<Record<string, boolean>>({});
+  const [clappedArticles, setClappedArticles] = useState<Record<string, number>>({});
+
+  const handleToggleSaveArticle = (articleId: string) => {
+    setSavedArticleIds((prev) => {
+      const next = !prev[articleId];
+      showToast(next ? 'Saved article to bookmarks' : 'Removed article from saved');
+      return { ...prev, [articleId]: next };
+    });
+  };
+
+  const handleClapArticle = (articleId: string, initialClaps: number) => {
+    setClappedArticles((prev) => ({
+      ...prev,
+      [articleId]: (prev[articleId] ?? initialClaps) + 1,
+    }));
+  };
+
+  // Apply dark mode class to HTML and body root
+  useEffect(() => {
+    if (isDark) {
+      document.documentElement.classList.add('dark');
+      document.body.classList.add('dark');
+      localStorage.setItem('pitchers_theme_mode', 'dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+      document.body.classList.remove('dark');
+      localStorage.setItem('pitchers_theme_mode', 'light');
+    }
+  }, [isDark]);
+
+  // Toast helper
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => {
+      setToastMessage((curr) => (curr === msg ? null : curr));
+    }, 2800);
+  };
+
+  const toggleTheme = () => {
+    setIsDark((prev) => {
+      const next = !prev;
+      showToast(next ? '🌙 Switched to Dark mode' : '☀️ Switched to Light mode');
+      return next;
+    });
+  };
+
+  // Feed Tab Filtering
+  const displayedPosts = [...posts].sort((a, b) => {
+    if (feedTab === 'trending') {
+      return (b.likesCount + b.repostsCount * 2) - (a.likesCount + a.repostsCount * 2);
+    }
+    if (feedTab === 'following') {
+      // Prioritize followed users or current user
+      const aFollow = a.author.isFollowing || a.author.id === currentUser.id ? 1 : 0;
+      const bFollow = b.author.isFollowing || b.author.id === currentUser.id ? 1 : 0;
+      return bFollow - aFollow;
+    }
+    return 0; // newest / default
+  });
+
+  // Post Actions
+  const handleLikePost = (postId: string) => {
+    const updated = posts.map((p) => {
+      if (p.id === postId) {
+        const isLiked = !p.isLiked;
+        return {
+          ...p,
+          isLiked,
+          likesCount: isLiked ? p.likesCount + 1 : Math.max(0, p.likesCount - 1),
+        };
+      }
+      return p;
+    });
+    setPosts(updated);
+    saveStoredPosts(updated);
+  };
+
+  const handleBookmarkPost = (postId: string) => {
+    const updated = posts.map((p) => {
+      if (p.id === postId) {
+        const isBookmarked = !p.isBookmarked;
+        showToast(isBookmarked ? 'Pitch saved to bookmarks' : 'Bookmark removed');
+        return { ...p, isBookmarked };
+      }
+      return p;
+    });
+    setPosts(updated);
+    saveStoredPosts(updated);
+  };
+
+  const handleRepost = (postId: string) => {
+    const updated = posts.map((p) => {
+      if (p.id === postId) {
+        const isReposted = !p.isReposted;
+        showToast(isReposted ? 'Reposted to your Pitchers network' : 'Undo repost');
+        return {
+          ...p,
+          isReposted,
+          repostsCount: isReposted ? p.repostsCount + 1 : Math.max(0, p.repostsCount - 1),
+        };
+      }
+      return p;
+    });
+    setPosts(updated);
+    saveStoredPosts(updated);
+  };
+
+  const handleAddComment = (
+    postId: string, 
+    text: string, 
+    replyToCommentId?: string, 
+    replyToUser?: string,
+    imageUrl?: string
+  ) => {
+    const updated = posts.map((p) => {
+      if (p.id === postId) {
+        if (replyToCommentId) {
+          const newReply: CommentReply = {
+            id: `rep_${Date.now()}`,
+            author: currentUser,
+            createdAt: 'Just now',
+            content: text,
+            likesCount: 0,
+            replyToUser: replyToUser,
+            imageUrl: imageUrl,
+          };
+          const updatedComments = p.comments.map((c) => {
+            if (c.id === replyToCommentId) {
+              return {
+                ...c,
+                replies: [...(c.replies || []), newReply],
+              };
+            }
+            return c;
+          });
+          return {
+            ...p,
+            commentsCount: p.commentsCount + 1,
+            comments: updatedComments,
+          };
+        } else {
+          const newComment: Comment = {
+            id: `c_${Date.now()}`,
+            author: currentUser,
+            createdAt: 'Just now',
+            content: text,
+            likesCount: 0,
+            replies: [],
+            imageUrl: imageUrl,
+          };
+          return {
+            ...p,
+            commentsCount: p.commentsCount + 1,
+            comments: [newComment, ...p.comments],
+          };
+        }
+      }
+      return p;
+    });
+    setPosts(updated);
+    saveStoredPosts(updated);
+    showToast(replyToCommentId ? `Reply posted to ${replyToUser || 'comment'}` : 'Comment published');
+  };
+
+  const handleDeletePost = (postId: string) => {
+    const updated = posts.filter((p) => p.id !== postId);
+    setPosts(updated);
+    saveStoredPosts(updated);
+    showToast('Pitch deleted successfully');
+  };
+
+  const handlePublishPost = (newPostData: Partial<Post>) => {
+    const newPost: Post = {
+      id: `post_${Date.now()}`,
+      author: currentUser,
+      createdAt: 'Just now',
+      content: newPostData.content || '',
+      title: newPostData.title,
+      isEditorial: newPostData.isEditorial,
+      categoryTag: newPostData.title ? '💡 Founder Pitch & Vision' : undefined,
+      mediaUrl: newPostData.mediaUrl,
+      mediaType: newPostData.mediaType || (newPostData.mediaUrl ? 'image' : undefined),
+      likesCount: 0,
+      isLiked: false,
+      commentsCount: 0,
+      repostsCount: 0,
+      isReposted: false,
+      isBookmarked: false,
+      views: 1,
+      comments: [],
+    };
+
+    const updated = [newPost, ...posts];
+    setPosts(updated);
+    saveStoredPosts(updated);
+    showToast('Your pitch has been published to the feed!');
+  };
+
+  const handleCreateStartup = (newStartup: Project) => {
+    const updatedProjects = [newStartup, ...projects.filter((p) => p.id !== newStartup.id)];
+    setProjects(updatedProjects);
+    saveStoredProjects(updatedProjects);
+    setActiveCompanyProject(newStartup);
+
+    // Also auto-create a launch announcement post in the feed
+    const launchPost: Post = {
+      id: `post_startup_${Date.now()}`,
+      author: currentUser,
+      createdAt: 'Just now',
+      title: `Announcing ${newStartup.title}: ${newStartup.tagline}`,
+      content: `Excited to announce our new venture **${newStartup.title}** on Pitchers!\n\n${newStartup.description}\n\nCategory: ${newStartup.category} · Stage: ${newStartup.stage}${newStartup.link ? `\n\nCheck it out: ${newStartup.link}` : ''}`,
+      categoryTag: '🚀 Startup Launch',
+      likesCount: 1,
+      isLiked: true,
+      commentsCount: 0,
+      repostsCount: 0,
+      isReposted: false,
+      isBookmarked: false,
+      views: 3,
+      comments: [],
+    };
+
+    const updatedPosts = [launchPost, ...posts];
+    setPosts(updatedPosts);
+    saveStoredPosts(updatedPosts);
+  };
+
+  const handleAddPostFromCompany = (newPostData: Partial<Post>) => {
+    const newPost: Post = {
+      id: `post_${Date.now()}`,
+      author: newPostData.author || currentUser,
+      createdAt: 'Just now',
+      content: newPostData.content || '',
+      title: newPostData.title,
+      categoryTag: '📢 Company Update',
+      likesCount: 0,
+      isLiked: false,
+      commentsCount: 0,
+      repostsCount: 0,
+      isReposted: false,
+      isBookmarked: false,
+      views: 1,
+      comments: [],
+    };
+    const updated = [newPost, ...posts];
+    setPosts(updated);
+    saveStoredPosts(updated);
+  };
+
+  const handleAddJobFromCompany = (newJobData: Partial<Job>) => {
+    const newJob: Job = {
+      id: `job_${Date.now()}`,
+      title: newJobData.title || 'Software Engineer',
+      company: newJobData.company || (activeCompanyProject ? activeCompanyProject.title : 'Startup'),
+      companyLogo: newJobData.companyLogo || (activeCompanyProject ? activeCompanyProject.logo : undefined),
+      location: newJobData.location || 'Remote',
+      type: newJobData.type || 'Full-time',
+      salary: newJobData.salary || '$120,000 - $160,000',
+      postedAt: 'Just now',
+      description: newJobData.description || 'Exciting career opportunity at a high-growth company.',
+      tags: ['Engineering', 'Startup', 'Full-time'],
+      applicantsCount: 0,
+      isApplied: false,
+      isSaved: false,
+    };
+    const updated = [newJob, ...jobs];
+    setJobs(updated);
+    saveStoredJobs(updated);
+  };
+
+  // Follow / Unfollow
+  const handleToggleFollow = (userId: string) => {
+    let userName = '';
+    let nowFollowing = false;
+
+    const updatedSuggestions = suggestions.map((u) => {
+      if (u.id === userId) {
+        userName = u.name;
+        nowFollowing = !u.isFollowing;
+        return { ...u, isFollowing: nowFollowing };
+      }
+      return u;
+    });
+
+    setSuggestions(updatedSuggestions);
+    saveStoredSuggestions(updatedSuggestions);
+
+    // Also update any matching authors in posts
+    const updatedPosts = posts.map((p) => {
+      if (p.author.id === userId) {
+        return { ...p, author: { ...p.author, isFollowing: nowFollowing } };
+      }
+      return p;
+    });
+    setPosts(updatedPosts);
+    saveStoredPosts(updatedPosts);
+
+    // Update currentUser following count
+    const updatedUser = {
+      ...currentUser,
+      followingCount: nowFollowing
+        ? currentUser.followingCount + 1
+        : Math.max(0, currentUser.followingCount - 1),
+    };
+    setCurrentUser(updatedUser);
+    saveStoredCurrentUser(updatedUser);
+
+    showToast(nowFollowing ? `Now following ${userName}` : `Unfollowed ${userName}`);
+  };
+
+  // Jobs Actions
+  const handleApplyJob = (jobId: string) => {
+    const updated = jobs.map((j) => {
+      if (j.id === jobId) {
+        return { ...j, isApplied: true, applicantsCount: j.applicantsCount + 1 };
+      }
+      return j;
+    });
+    setJobs(updated);
+    saveStoredJobs(updated);
+    showToast('Pitch application submitted successfully!');
+  };
+
+  const handleSaveJob = (jobId: string) => {
+    const updated = jobs.map((j) => {
+      if (j.id === jobId) {
+        const isSaved = !j.isSaved;
+        showToast(isSaved ? 'Job saved to your bookmarks' : 'Job removed from saved');
+        return { ...j, isSaved };
+      }
+      return j;
+    });
+    setJobs(updated);
+    saveStoredJobs(updated);
+  };
+
+  // Messages Actions
+  const handleSendMessage = (conversationId: string, text: string, subject?: string, recipientUser?: User) => {
+    const trimmedSubject = subject?.trim() || undefined;
+    const newMsg: Message = {
+      id: `msg_${Date.now()}`,
+      senderId: currentUser.id,
+      receiverId: recipientUser?.id || '',
+      subject: trimmedSubject,
+      text,
+      timestamp: 'Just now',
+      isRead: true,
+    };
+
+    const exists = conversations.some((c) => c.id === conversationId);
+    let updated: Conversation[];
+    if (exists) {
+      updated = conversations.map((conv) => {
+        if (conv.id === conversationId) {
+          return {
+            ...conv,
+            lastMessage: text,
+            lastMessageSubject: trimmedSubject,
+            lastMessageTime: 'Just now',
+            unreadCount: 0,
+            messages: [...conv.messages, newMsg],
+          };
+        }
+        return conv;
+      });
+    } else if (recipientUser) {
+      const newConv: Conversation = {
+        id: conversationId || `conv_${Date.now()}`,
+        participant: recipientUser,
+        lastMessage: text,
+        lastMessageSubject: trimmedSubject,
+        lastMessageTime: 'Just now',
+        unreadCount: 0,
+        messages: [newMsg],
+      };
+      updated = [newConv, ...conversations];
+    } else {
+      updated = conversations;
+    }
+    setConversations(updated);
+    saveStoredConversations(updated);
+  };
+
+  // Events Actions
+  const handleToggleAttendEvent = (eventId: string) => {
+    const updated = events.map((evt) => {
+      if (evt.id === eventId) {
+        const isAttending = !evt.isAttending;
+        showToast(isAttending ? 'RSVP confirmed for event' : 'RSVP cancelled');
+        return {
+          ...evt,
+          isAttending,
+          attendeesCount: isAttending ? evt.attendeesCount + 1 : Math.max(0, evt.attendeesCount - 1),
+        };
+      }
+      return evt;
+    });
+    setEvents(updated);
+    saveStoredEvents(updated);
+  };
+
+  // Profile Edit
+  const handleUpdateProfile = (updatedData: Partial<User>) => {
+    const updated = { ...currentUser, ...updatedData };
+    setCurrentUser(updated);
+    if (!viewingProfileUser || viewingProfileUser.id === currentUser.id) {
+      setViewingProfileUser(updated);
+    }
+    saveStoredCurrentUser(updated);
+    showToast('Profile information updated');
+  };
+
+  // Search Navigation
+  const handleSearchSubmit = (filter?: SearchFilterType) => {
+    if (filter) {
+      setSearchFilter(filter);
+    }
+    setCurrentView('search');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  // Navigation router
+  const handleSelectView = (view: ViewType) => {
+    // Close any open global modals when navigating between views
+    setIsCreateModalOpen(false);
+    setIsCreateStartupModalOpen(false);
+    setIsBookmarksModalOpen(false);
+    setIsHeaderEditProfileOpen(false);
+    setSharingPost(null);
+
+    if (view === 'profile') {
+      setViewingProfileUser(currentUser);
+      setIsProfilePublicView(false);
+      setProfileVisitKey((k) => k + 1);
+    }
+    if (
+      currentView !== 'settings' &&
+      currentView !== 'my-companies' &&
+      currentView !== 'create-startup' &&
+      currentView !== 'company-admin' &&
+      currentView !== 'legal' &&
+      (view === 'settings' || view === 'my-companies' || view === 'create-startup' || view === 'legal')
+    ) {
+      setPreviousView(currentView);
+    }
+    if (view !== 'jobs') {
+      setInitialJobIdForJobsView(undefined);
+    }
+    if (view !== 'company-admin' && view !== 'create-startup') {
+      setActiveCompanyProject(null);
+    }
+    if (view === 'articles') {
+      setActiveArticleForReader(null);
+    }
+    setCurrentView(view);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleUserClick = (user: User) => {
+    setIsCreateModalOpen(false);
+    setIsCreateStartupModalOpen(false);
+    setIsBookmarksModalOpen(false);
+    setIsHeaderEditProfileOpen(false);
+    setSharingPost(null);
+    setIsProfilePublicView(false);
+    setViewingProfileUser(user);
+    setProfileVisitKey((k) => k + 1);
+    setCurrentView('profile');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const unreadMessagesCount = conversations.reduce((acc, c) => acc + c.unreadCount, 0);
+
+  const bookmarkedPosts = posts.filter((p) => p.isBookmarked);
+  const bookmarkedJobs = jobs.filter((j) => j.isSaved);
+  const totalBookmarksCount = bookmarkedPosts.length + bookmarkedJobs.length;
+
+  const navBadges: NavBadges = {
+    home: 4,
+    articles: articles.length,
+    jobs: jobs.length,
+    messages: unreadMessagesCount,
+    search: 8,
+    network: 2,
+    events: events.length,
+  };
+
+  return (
+    <div className="min-h-screen bg-[#F8F9FA] dark:bg-[#0A0D12] text-[#111418] dark:text-[#E6EDF3] transition-colors flex flex-col">
+      
+      {/* Sticky Top Header */}
+      <TopHeader
+        currentView={currentView}
+        feedTab={feedTab}
+        onSelectFeedTab={setFeedTab}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        onSearchSubmit={handleSearchSubmit}
+        activeSearchFilter={searchFilter}
+        onActiveSearchFilterChange={setSearchFilter}
+        currentUser={currentUser}
+        notifications={notifications}
+        onMarkNotificationsRead={() => {
+          const updated = notifications.map((n) => ({ ...n, isRead: true }));
+          setNotifications(updated);
+          saveStoredNotifications(updated);
+        }}
+        onSelectView={handleSelectView}
+        isDark={isDark}
+        onToggleTheme={toggleTheme}
+        onOpenEditProfile={() => setIsHeaderEditProfileOpen(true)}
+        onToggleViewAs={() => setIsProfilePublicView(!isProfilePublicView)}
+        isPublicView={isProfilePublicView}
+        onToast={showToast}
+        networkRequestsCount={navBadges.network}
+        users={Object.values(MOCK_USERS)}
+        projects={projects}
+        jobs={jobs}
+        articles={articles}
+        posts={posts}
+        onSelectUser={handleUserClick}
+        onSelectJob={() => handleSelectView('jobs')}
+        onSelectArticle={(art) => {
+          setActiveArticleForReader(art);
+          setCurrentView('articles');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        onOpenSettings={() => handleSelectView('settings')}
+        onOpenCreateStartup={() => {
+          setActiveCompanyProject(null);
+          handleSelectView('create-startup');
+        }}
+      />
+
+      {/* Main Global Layout */}
+      {currentView === 'legal' ? (
+        <main className="flex-1 w-full pb-20 md:pb-12 animate-in fade-in duration-150">
+          <LegalView
+            activeTab={activeLegalSection}
+            onTabChange={setActiveLegalSection}
+            onBack={() => handleSelectView(previousView || 'home')}
+          />
+        </main>
+      ) : currentView === 'settings' ? (
+        <main className="flex-1 w-full pb-20 md:pb-12 animate-in fade-in duration-150">
+          <SettingsView
+            currentUser={currentUser}
+            onUpdateUser={handleUpdateProfile}
+            onBack={() => handleSelectView(previousView || 'home')}
+            onSelectView={handleSelectView}
+            onToast={showToast}
+          />
+        </main>
+      ) : currentView === 'my-companies' ? (
+        <main className="flex-1 w-full pb-20 md:pb-12 animate-in fade-in duration-150">
+          <MyCompaniesView
+            companies={projects}
+            currentUser={currentUser}
+            onSelectCompanyAdmin={(proj) => {
+              setActiveCompanyProject(proj);
+              handleSelectView('company-admin');
+            }}
+            onSelectCompanyMemberView={(proj) => {
+              setActiveCompanyProject(proj);
+              handleSelectView('company-admin');
+            }}
+            onCreateNewPage={() => {
+              setActiveCompanyProject(null);
+              handleSelectView('create-startup');
+            }}
+            onToast={showToast}
+            onBack={() => handleSelectView(previousView || 'home')}
+          />
+        </main>
+      ) : currentView === 'create-startup' || currentView === 'company-admin' ? (
+        <main className="flex-1 w-full pb-20 md:pb-12 animate-in fade-in duration-150">
+          <CreateStartupPage
+            currentUser={currentUser}
+            onBack={() => handleSelectView(previousView || 'home')}
+            onCreateStartup={handleCreateStartup}
+            onToast={showToast}
+            onViewStartup={(proj) => {
+              setActiveCompanyProject(proj);
+              handleSelectView('company-admin');
+            }}
+            onSelectView={handleSelectView}
+            isDark={isDark}
+            onToggleTheme={toggleTheme}
+            onAddPost={handleAddPostFromCompany}
+            onAddJob={handleAddJobFromCompany}
+            activeCompanyProject={activeCompanyProject}
+          />
+        </main>
+      ) : (
+        <div className="flex-1 max-w-[1266px] w-full mx-auto px-4 sm:px-8 pt-0 pb-6 sm:pb-8 flex gap-4 justify-center">
+          
+          {/* LEFT COLUMN: Fixed Sticky Navigation Sidebar (Desktop) */}
+          <Sidebar
+            currentView={currentView}
+            onSelectView={handleSelectView}
+            isDark={isDark}
+            onToggleTheme={toggleTheme}
+            unreadMessagesCount={unreadMessagesCount}
+            badges={navBadges}
+            onToast={showToast}
+            onOpenSettings={() => handleSelectView('settings')}
+            bookmarksCount={totalBookmarksCount}
+            onOpenBookmarks={() => setIsBookmarksModalOpen(true)}
+            myCompanies={projects.filter(
+              (p) =>
+                p.creator?.id === currentUser.id ||
+                p.creator?.handle === currentUser.handle ||
+                p.id === 'proj_testing_startup_flow'
+            )}
+            onSelectCompany={(proj) => {
+              setActiveCompanyProject(proj);
+              handleSelectView('company-admin');
+            }}
+            onCreateCompany={() => {
+              setActiveCompanyProject(null);
+              handleSelectView('create-startup');
+            }}
+            onOpenLegal={(section) => {
+              setActiveLegalSection(section);
+              handleSelectView('legal');
+            }}
+          />
+
+        {/* CENTER COLUMN: Main Content Area */}
+        <main 
+          className={`w-full min-w-0 flex-1 pt-4 sm:pt-6 pb-20 md:pb-12 ${
+            currentView === 'profile' || currentView === 'messages'
+              ? 'max-w-[956px]' 
+              : 'max-w-[640px]'
+          }`}
+        >
+          {currentView === 'home' && (
+            <div className="space-y-4 sm:space-y-5">
+              {/* Post Composer Card */}
+              <PostComposer
+                currentUser={currentUser}
+                onOpenModal={(mode) => {
+                  setCreateInitialMode(mode);
+                  setIsCreateModalOpen(true);
+                }}
+              />
+
+              {/* Feed Posts */}
+              <div className="space-y-4">
+                {displayedPosts.map((post) => (
+                  <PostCard
+                    key={post.id}
+                    post={post}
+                    currentUser={currentUser}
+                    onLike={handleLikePost}
+                    onBookmark={handleBookmarkPost}
+                    onRepost={handleRepost}
+                    onAddComment={handleAddComment}
+                    onShare={setSharingPost}
+                    onDelete={handleDeletePost}
+                    onAuthorClick={handleUserClick}
+                    onToast={showToast}
+                    availableUsers={Object.values(MOCK_USERS)}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+
+          {currentView === 'articles' && (
+            <ArticlesView
+              articles={articles}
+              currentUser={currentUser}
+              onAuthorClick={handleUserClick}
+              selectedCategory={selectedArticleCategory}
+              onSelectCategory={setSelectedArticleCategory}
+              activeArticle={activeArticleForReader}
+              onSelectArticle={setActiveArticleForReader}
+              savedArticles={savedArticleIds}
+              onToggleSaveArticle={handleToggleSaveArticle}
+              clappedArticles={clappedArticles}
+              onClap={handleClapArticle}
+              onToast={showToast}
+            />
+          )}
+
+          {currentView === 'jobs' && (
+            <JobsView
+              jobs={jobs}
+              onApply={handleApplyJob}
+              onSaveJob={handleSaveJob}
+              onToast={showToast}
+              initialJobId={initialJobIdForJobsView}
+            />
+          )}
+
+          {currentView === 'messages' && (
+            <MessagesView
+              conversations={conversations}
+              currentUser={currentUser}
+              onSendMessage={handleSendMessage}
+              contacts={Object.values(MOCK_USERS)}
+              onUserClick={handleUserClick}
+              onToast={showToast}
+            />
+          )}
+
+          {currentView === 'network' && (
+            <NetworkView
+              currentUser={currentUser}
+              suggestions={suggestions}
+              onToggleFollow={handleToggleFollow}
+              onUserClick={handleUserClick}
+            />
+          )}
+
+          {currentView === 'events' && (
+            <EventsView
+              events={events}
+              onToggleAttend={handleToggleAttendEvent}
+            />
+          )}
+
+          {currentView === 'search' && (
+            <SearchView
+              query={searchQuery}
+              onQueryChange={setSearchQuery}
+              activeFilter={searchFilter}
+              onFilterChange={setSearchFilter}
+              users={Object.values(MOCK_USERS)}
+              projects={projects}
+              articles={articles}
+              jobs={jobs}
+              posts={posts}
+              onSelectUser={handleUserClick}
+              onSelectArticle={(art) => {
+                setActiveArticleForReader(art);
+                setCurrentView('articles');
+              }}
+              onSelectJob={(job) => {
+                setCurrentView('jobs');
+              }}
+            />
+          )}
+
+          {currentView === 'profile' && (
+            <ProfileView
+              key={`${(viewingProfileUser || currentUser).id}-${profileVisitKey}`}
+              user={viewingProfileUser || currentUser}
+              posts={posts}
+              articles={articles}
+              projects={projects}
+              onOpenCreateStartup={() => {
+                setActiveCompanyProject(null);
+                handleSelectView('create-startup');
+              }}
+              onOpenCompanyAdmin={(proj) => {
+                setActiveCompanyProject(proj);
+                handleSelectView('company-admin');
+              }}
+              currentUser={currentUser}
+              onUpdateProfile={handleUpdateProfile}
+              onLikePost={handleLikePost}
+              onBookmarkPost={handleBookmarkPost}
+              onRepostPost={handleRepost}
+              onAddComment={handleAddComment}
+              onSharePost={setSharingPost}
+              onDeletePost={handleDeletePost}
+              onUserClick={handleUserClick}
+              onNavigateToMessages={(targetUser) => {
+                handleSelectView('messages');
+              }}
+              onToast={showToast}
+            />
+          )}
+        </main>
+
+        {/* RIGHT COLUMN: Articles Sidebar (Categories Grid & Article Intelligence) on Articles Page, OR Roles & People on other pages */}
+        {currentView !== 'profile' && currentView !== 'messages' && (
+          currentView === 'articles' ? (
+            <aside className="w-[300px] shrink-0 hidden lg:flex flex-col gap-3 sticky top-14 pt-4 sm:pt-6 self-start z-10 select-none">
+              <ArticlesSidebarWidget
+                articles={articles}
+                selectedCategory={selectedArticleCategory}
+                onSelectCategory={(cat) => {
+                  setSelectedArticleCategory(cat);
+                  setActiveArticleForReader(null);
+                }}
+                savedCount={Object.values(savedArticleIds).filter(Boolean).length}
+                onSelectArticle={(art) => {
+                  setActiveArticleForReader(art);
+                }}
+                onAuthorClick={handleUserClick}
+                onToast={showToast}
+              />
+            </aside>
+          ) : (
+            <aside className="w-[300px] shrink-0 hidden lg:flex flex-col gap-4 sticky top-14 pt-4 sm:pt-6 h-[calc(100vh-3.5rem)] overflow-y-auto no-scrollbar self-start pb-8">
+              {/* 1. Roles for you */}
+              <RolesForYouWidget
+                onSeeAll={() => {
+                  setInitialJobIdForJobsView(undefined);
+                  handleSelectView('jobs');
+                }}
+                onSelectJob={(roleTitle) => {
+                  setInitialJobIdForJobsView(roleTitle);
+                  handleSelectView('jobs');
+                  showToast(`Viewing roles related to "${roleTitle}"`);
+                }}
+                onToast={showToast}
+              />
+
+              {/* 2. People to Follow */}
+              <PeopleSuggestions
+                suggestions={suggestions}
+                onToggleFollow={handleToggleFollow}
+                onSeeAll={() => handleSelectView('network')}
+                onUserClick={handleUserClick}
+              />
+
+              {/* 3. Chess Game Promotional Widget */}
+              <PromotionalWidget onToast={showToast} />
+            </aside>
+          )
+        )}
+
+      </div>
+      )}
+
+      {/* MOBILE BOTTOM NAVIGATION (Mobile only, translucent with blur) */}
+      <MobileBottomNav
+        currentView={currentView}
+        onSelectView={handleSelectView}
+        onOpenCreateModal={() => {
+          setCreateInitialMode(undefined);
+          setIsCreateModalOpen(true);
+        }}
+        badges={navBadges}
+      />
+
+      {/* Create Post Modal */}
+      <CreatePostModal
+        isOpen={isCreateModalOpen}
+        onClose={() => setIsCreateModalOpen(false)}
+        currentUser={currentUser}
+        onPublish={handlePublishPost}
+        initialMode={createInitialMode}
+      />
+
+      {/* Share Post Modal */}
+      <ShareModal
+        post={sharingPost}
+        isOpen={Boolean(sharingPost)}
+        onClose={() => setSharingPost(null)}
+        onShareToMessages={(post) => {
+          handleSelectView('messages');
+          showToast(`Prepared message link for @${post.author.handle}`);
+        }}
+      />
+
+      {/* Header Edit Profile Modal */}
+      <EditProfileModal
+        isOpen={isHeaderEditProfileOpen}
+        onClose={() => setIsHeaderEditProfileOpen(false)}
+        user={currentUser}
+        onSave={handleUpdateProfile}
+      />
+
+      {/* Create a Startup Modal */}
+      <CreateStartupModal
+        isOpen={isCreateStartupModalOpen}
+        onClose={() => setIsCreateStartupModalOpen(false)}
+        currentUser={currentUser}
+        onCreateStartup={handleCreateStartup}
+        onToast={showToast}
+      />
+
+      {/* Bookmarks Modal Popup */}
+      <BookmarksModal
+        isOpen={isBookmarksModalOpen}
+        onClose={() => setIsBookmarksModalOpen(false)}
+        bookmarkedPosts={bookmarkedPosts}
+        bookmarkedJobs={bookmarkedJobs}
+        onToggleBookmark={handleBookmarkPost}
+        onToggleSaveJob={handleSaveJob}
+        onLikePost={handleLikePost}
+        onSelectPost={(postId) => {
+          setIsBookmarksModalOpen(false);
+          handleSelectView('home');
+          setTimeout(() => {
+            const el = document.getElementById(`post-${postId}`);
+            if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }, 150);
+        }}
+        onSelectJob={(job) => {
+          setIsBookmarksModalOpen(false);
+          setInitialJobIdForJobsView(job.id);
+          handleSelectView('jobs');
+          showToast(`Viewing job: ${job.title}`);
+        }}
+        onSelectUser={handleUserClick}
+        onSharePost={setSharingPost}
+        currentUser={currentUser}
+        onToast={showToast}
+      />
+
+      {/* Toast Notification */}
+      {toastMessage && (
+        <div className="fixed bottom-20 md:bottom-6 right-6 z-50 bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 text-xs font-semibold px-4 py-2.5 rounded-xl shadow-xl flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 duration-150">
+          <span className="w-2 h-2 rounded-full bg-[#FFC928]" />
+          <span>{toastMessage}</span>
+        </div>
+      )}
+
+    </div>
+  );
+}
