@@ -108,22 +108,36 @@ export const Sidebar: React.FC<SidebarProps> = ({
           })}
         </nav>
 
-        {/* Secondary Links: Bookmarks & My applications */}
+        {/* Secondary Links: Bookmarks */}
         <div className="space-y-1 pt-2 px-1 border-t border-neutral-800/60 text-xs font-medium">
           <button
             type="button"
-            onClick={onOpenBookmarks}
-            className="w-full flex items-center justify-between px-2.5 py-2 text-neutral-400 hover:text-white hover:bg-neutral-800/40 rounded-lg transition-colors cursor-pointer group"
+            onClick={() => (onOpenBookmarks ? onOpenBookmarks() : onSelectView('bookmarks'))}
+            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl transition-colors cursor-pointer group ${
+              currentView === 'bookmarks'
+                ? 'bg-[#FFC928] text-neutral-950 font-bold shadow-xs'
+                : 'text-neutral-400 hover:text-white hover:bg-neutral-800/40'
+            }`}
           >
             <div className="flex items-center gap-2.5">
-              <Bookmark className="w-3.5 h-3.5 text-neutral-400 group-hover:text-[#FFC928] group-hover:fill-[#FFC928]/20 transition-colors" />
+              <Bookmark
+                className={`w-4 h-4 transition-colors ${
+                  currentView === 'bookmarks'
+                    ? 'text-neutral-950 stroke-[2.2]'
+                    : 'text-neutral-400 group-hover:text-[#FFC928] group-hover:fill-[#FFC928]/20'
+                }`}
+              />
               <span>Bookmarks</span>
             </div>
-            <span className={`tabular-nums font-bold px-1.5 py-0.5 rounded-full text-[11px] transition-all ${
-              bookmarksCount > 0 
-                ? 'bg-[#FFC928] text-neutral-950 shadow-2xs font-extrabold' 
-                : 'text-neutral-500'
-            }`}>
+            <span
+              className={`tabular-nums font-bold px-1.5 py-0.5 rounded-full text-[11px] transition-all ${
+                currentView === 'bookmarks'
+                  ? 'bg-neutral-950 text-[#FFC928]'
+                  : bookmarksCount > 0
+                  ? 'bg-[#FFC928] text-neutral-950 shadow-2xs font-extrabold'
+                  : 'text-neutral-500'
+              }`}
+            >
               {bookmarksCount}
             </span>
           </button>

@@ -286,12 +286,24 @@ export const MessagesView: React.FC<MessagesViewProps> = ({
                   >
                     {/* Subject line inside bubble if present (Screenshot 3) */}
                     {msg.subject && (
-                      <div className="mb-2 pb-2 border-b border-neutral-800 dark:border-neutral-800">
+                      <div
+                        className={`mb-2 pb-2 border-b ${
+                          isMine
+                            ? 'border-neutral-800'
+                            : 'border-slate-300/80 dark:border-neutral-800'
+                        }`}
+                      >
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="text-[9.5px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-neutral-800 text-[#FFC928] shrink-0">
                             SUBJECT
                           </span>
-                          <span className="font-bold text-xs sm:text-[13px] text-white">
+                          <span
+                            className={`font-bold text-xs sm:text-[13px] ${
+                              isMine
+                                ? 'text-white'
+                                : 'text-neutral-900 dark:text-white'
+                            }`}
+                          >
                             {msg.subject}
                           </span>
                         </div>

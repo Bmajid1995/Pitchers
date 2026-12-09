@@ -62,7 +62,6 @@ import { PostCard } from './components/feed/PostCard';
 import { CreatePostModal } from './components/feed/CreatePostModal';
 import { ShareModal } from './components/feed/ShareModal';
 import { EditProfileModal } from './components/profile/EditProfileModal';
-import { BookmarksModal } from './components/common/BookmarksModal';
 import { CreateStartupModal } from './components/profile/CreateStartupModal';
 import { PeopleSuggestions } from './components/sidebar/PeopleSuggestions';
 import { PromotionalWidget } from './components/sidebar/PromotionalWidget';
@@ -76,6 +75,7 @@ import { JobsView } from './components/views/JobsView';
 import { MessagesView } from './components/views/MessagesView';
 import { NetworkView } from './components/views/NetworkView';
 import { EventsView } from './components/views/EventsView';
+import { BookmarksView } from './components/views/BookmarksView';
 import { SearchView } from './components/views/SearchView';
 import { ProfileView } from './components/views/ProfileView';
 import { SettingsView } from './components/views/SettingsView';
@@ -123,7 +123,6 @@ export default function App() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isProfilePublicView, setIsProfilePublicView] = useState(false);
   const [isHeaderEditProfileOpen, setIsHeaderEditProfileOpen] = useState(false);
-  const [isBookmarksModalOpen, setIsBookmarksModalOpen] = useState(false);
   const [activeCompanyProject, setActiveCompanyProject] = useState<Project | null>(null);
   const [initialJobIdForJobsView, setInitialJobIdForJobsView] = useState<string | undefined>();
   const [activeLegalSection, setActiveLegalSection] = useState<LegalSection>('terms');
@@ -558,7 +557,6 @@ export default function App() {
     // Close any open global modals when navigating between views
     setIsCreateModalOpen(false);
     setIsCreateStartupModalOpen(false);
-    setIsBookmarksModalOpen(false);
     setIsHeaderEditProfileOpen(false);
     setSharingPost(null);
 
@@ -593,7 +591,6 @@ export default function App() {
   const handleUserClick = (user: User) => {
     setIsCreateModalOpen(false);
     setIsCreateStartupModalOpen(false);
-    setIsBookmarksModalOpen(false);
     setIsHeaderEditProfileOpen(false);
     setSharingPost(null);
     setIsProfilePublicView(false);
@@ -607,7 +604,8 @@ export default function App() {
 
   const bookmarkedPosts = posts.filter((p) => p.isBookmarked);
   const bookmarkedJobs = jobs.filter((j) => j.isSaved);
-  const totalBookmarksCount = bookmarkedPosts.length + bookmarkedJobs.length;
+  const bookmarkedArticles = articles.filter((a) => savedArticleIds[a.id] ?? a.isBookmarked);
+  const totalBookmarksCount = bookmarkedPosts.length + bookmarkedJobs.length + bookmarkedArticles.length;
 
   const navBadges: NavBadges = {
     home: 4,
@@ -739,7 +737,7 @@ export default function App() {
             onToast={showToast}
             onOpenSettings={() => handleSelectView('settings')}
             bookmarksCount={totalBookmarksCount}
-            onOpenBookmarks={() => setIsBookmarksModalOpen(true)}
+            onOpenBookmarks={() => handleSelectView('bookmarks')}
             myCompanies={projects.filter(
               (p) =>
                 p.creator?.id === currentUser.id ||
@@ -852,6 +850,39 @@ export default function App() {
             <EventsView
               events={events}
               onToggleAttend={handleToggleAttendEvent}
+            />
+          )}
+
+          {currentView === 'bookmarks' && (
+            <BookmarksView
+              bookmarkedPosts={bookmarkedPosts}
+              bookmarkedJobs={bookmarkedJobs}
+              bookmarkedArticles={bookmarkedArticles}
+              onToggleBookmark={handleBookmarkPost}
+              onToggleSaveJob={handleSaveJob}
+              onToggleSaveArticle={handleToggleSaveArticle}
+              onLikePost={handleLikePost}
+              onSelectPost={(postId) => {
+                handleSelectView('home');
+                setTimeout(() => {
+                  const el = document.getElementById(`post-${postId}`);
+                  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }, 150);
+              }}
+              onSelectJob={(job) => {
+                setInitialJobIdForJobsView(job.id);
+                handleSelectView('jobs');
+                showToast(`Viewing job: ${job.title}`);
+              }}
+              onSelectArticle={(art) => {
+                setActiveArticleForReader(art);
+                setCurrentView('articles');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onSelectUser={handleUserClick}
+              onSharePost={setSharingPost}
+              onExploreFeed={() => handleSelectView('home')}
+              onToast={showToast}
             />
           )}
 
@@ -1006,35 +1037,6 @@ export default function App() {
         onClose={() => setIsCreateStartupModalOpen(false)}
         currentUser={currentUser}
         onCreateStartup={handleCreateStartup}
-        onToast={showToast}
-      />
-
-      {/* Bookmarks Modal Popup */}
-      <BookmarksModal
-        isOpen={isBookmarksModalOpen}
-        onClose={() => setIsBookmarksModalOpen(false)}
-        bookmarkedPosts={bookmarkedPosts}
-        bookmarkedJobs={bookmarkedJobs}
-        onToggleBookmark={handleBookmarkPost}
-        onToggleSaveJob={handleSaveJob}
-        onLikePost={handleLikePost}
-        onSelectPost={(postId) => {
-          setIsBookmarksModalOpen(false);
-          handleSelectView('home');
-          setTimeout(() => {
-            const el = document.getElementById(`post-${postId}`);
-            if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          }, 150);
-        }}
-        onSelectJob={(job) => {
-          setIsBookmarksModalOpen(false);
-          setInitialJobIdForJobsView(job.id);
-          handleSelectView('jobs');
-          showToast(`Viewing job: ${job.title}`);
-        }}
-        onSelectUser={handleUserClick}
-        onSharePost={setSharingPost}
-        currentUser={currentUser}
         onToast={showToast}
       />
 

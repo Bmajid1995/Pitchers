@@ -6,6 +6,7 @@ export type ViewType =
   | 'search' 
   | 'network' 
   | 'events' 
+  | 'bookmarks'
   | 'profile'
   | 'settings'
   | 'create-startup'

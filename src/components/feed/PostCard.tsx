@@ -35,6 +35,7 @@ import {
 import { Post, User, Comment, CommentReply } from '../../types';
 import { MOCK_USERS } from '../../data/mockData';
 import { Avatar } from '../common/Avatar';
+import { ReportPostModal } from './ReportPostModal';
 
 interface PostCardProps {
   post: Post;
@@ -108,6 +109,7 @@ export const PostCard: React.FC<PostCardProps> = ({
   const [isEventRsvpd, setIsEventRsvpd] = useState<boolean>(post.eventData?.isAttending || false);
   const [isCodeCopied, setIsCodeCopied] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [showReportModal, setShowReportModal] = useState(false);
   const [isFollowingAuthor, setIsFollowingAuthor] = useState<boolean>(Boolean(post.author.isFollowing));
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -513,10 +515,11 @@ export const PostCard: React.FC<PostCardProps> = ({
             </button>
           )}
 
-          <div className="relative">
+          <div className="relative" ref={menuRef}>
             <button
+              type="button"
               onClick={() => setShowMenu(!showMenu)}
-              className="p-1 rounded-lg text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+              className="p-1 rounded-lg text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
               aria-label="Post actions"
             >
               <MoreHorizontal className="w-4 h-4" />
@@ -576,8 +579,8 @@ export const PostCard: React.FC<PostCardProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      if (onToast) onToast('Thank you for flagging. Our moderation team will review this post.');
                       setShowMenu(false);
+                      setShowReportModal(true);
                     }}
                     className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/20 transition-colors text-left cursor-pointer"
                   >
@@ -1503,6 +1506,15 @@ export const PostCard: React.FC<PostCardProps> = ({
           </div>
         </div>
       )}
+
+      {/* Report Post Modal */}
+      <ReportPostModal
+        isOpen={showReportModal}
+        onClose={() => setShowReportModal(false)}
+        onSubmitReport={(reasons) => {
+          onToast?.(`Post reported (${reasons.join(', ')}). Our moderation team will review it.`);
+        }}
+      />
 
     </article>
   );

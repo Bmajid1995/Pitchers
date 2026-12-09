@@ -202,89 +202,88 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           {/* Logo removed per user request */}
         </div>
 
-        {/* Center: 3 Segmented Buttons in flex layout to guarantee no overlap */}
+        {/* Center: 3 Segmented Buttons (Home page only) */}
         <div className="flex-1 flex items-center justify-center min-w-0 z-10">
-          <nav
-            className="inline-flex items-center h-10 p-0.5 rounded-full bg-neutral-100/90 dark:bg-[#0D1015] border border-gray-200/90 dark:border-neutral-800 shadow-2xs backdrop-blur-xs transition-all shrink-0"
-            aria-label="Feed filter"
-          >
-            {/* Button 1: NEWEST */}
-            <button
-              type="button"
-              onClick={() => {
-                if (currentView !== 'home') onSelectView('home');
-                onSelectFeedTab('newest');
-              }}
-              className={`relative h-full px-2.5 sm:px-4 rounded-full flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-bold uppercase tracking-wider transition-all duration-200 cursor-pointer select-none ${
-                feedTab === 'newest'
-                  ? 'text-[#B87A00] dark:text-[#FFC928] bg-white dark:bg-[#161B22] shadow-xs ring-1 ring-[#FFC928]/40 dark:ring-[#FFC928]/60'
-                  : 'text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5'
-              }`}
+          {currentView === 'home' && (
+            <nav
+              className="inline-flex items-center h-10 p-0.5 rounded-full bg-neutral-100/90 dark:bg-[#0D1015] border border-gray-200/90 dark:border-neutral-800 shadow-2xs backdrop-blur-xs transition-all shrink-0"
+              aria-label="Feed filter"
             >
-              <span>NEWEST</span>
-              <span
-                className={`px-1 sm:px-1.5 min-w-[16px] sm:min-w-[17px] h-[16px] sm:h-[17px] rounded-full font-black text-[9px] sm:text-[10px] inline-flex items-center justify-center transition-all ${
+              {/* Button 1: NEWEST */}
+              <button
+                type="button"
+                onClick={() => {
+                  onSelectFeedTab('newest');
+                }}
+                className={`relative h-full px-2.5 sm:px-4 rounded-full flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-bold uppercase tracking-wider transition-all duration-200 cursor-pointer select-none ${
                   feedTab === 'newest'
-                    ? 'bg-[#FFC928] text-neutral-950 scale-105 shadow-xs'
-                    : 'bg-neutral-200 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-400'
+                    ? 'text-[#B87A00] dark:text-[#FFC928] bg-white dark:bg-[#161B22] shadow-xs ring-1 ring-[#FFC928]/40 dark:ring-[#FFC928]/60'
+                    : 'text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5'
                 }`}
               >
-                4
-              </span>
-            </button>
+                <span>NEWEST</span>
+                <span
+                  className={`px-1 sm:px-1.5 min-w-[16px] sm:min-w-[17px] h-[16px] sm:h-[17px] rounded-full font-black text-[9px] sm:text-[10px] inline-flex items-center justify-center transition-all ${
+                    feedTab === 'newest'
+                      ? 'bg-[#FFC928] text-neutral-950 scale-105 shadow-xs'
+                      : 'bg-neutral-200 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-400'
+                  }`}
+                >
+                  4
+                </span>
+              </button>
 
-            {/* Divider 1 */}
-            <div className="h-4 w-px bg-gray-200 dark:bg-neutral-800 shrink-0" />
+              {/* Divider 1 */}
+              <div className="h-4 w-px bg-gray-200 dark:bg-neutral-800 shrink-0" />
 
-            {/* Button 2: TRENDING with badge 2 matching Screenshot_10.png */}
-            <button
-              type="button"
-              onClick={() => {
-                if (currentView !== 'home') onSelectView('home');
-                onSelectFeedTab('trending');
-              }}
-              className={`relative h-full px-2.5 sm:px-4 rounded-full flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-bold uppercase tracking-wider transition-all duration-200 cursor-pointer select-none group ${
-                feedTab === 'trending'
-                  ? 'text-[#B87A00] dark:text-[#FFC928] bg-white dark:bg-[#161B22] shadow-xs ring-1 ring-[#FFC928]/40 dark:ring-[#FFC928]/60'
-                  : 'text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5'
-              }`}
-            >
-              <span>TRENDING</span>
-              <span
-                className="px-1 sm:px-1.5 min-w-[16px] sm:min-w-[18px] h-[16px] sm:h-[18px] rounded-full bg-white text-neutral-950 font-black text-[9.5px] sm:text-[10.5px] inline-flex items-center justify-center shadow-xs transition-transform group-hover:scale-105"
+              {/* Button 2: TRENDING with badge 2 matching Screenshot_10.png */}
+              <button
+                type="button"
+                onClick={() => {
+                  onSelectFeedTab('trending');
+                }}
+                className={`relative h-full px-2.5 sm:px-4 rounded-full flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-bold uppercase tracking-wider transition-all duration-200 cursor-pointer select-none group ${
+                  feedTab === 'trending'
+                    ? 'text-[#B87A00] dark:text-[#FFC928] bg-white dark:bg-[#161B22] shadow-xs ring-1 ring-[#FFC928]/40 dark:ring-[#FFC928]/60'
+                    : 'text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5'
+                }`}
               >
-                2
-              </span>
-            </button>
+                <span>TRENDING</span>
+                <span
+                  className="px-1 sm:px-1.5 min-w-[16px] sm:min-w-[18px] h-[16px] sm:h-[18px] rounded-full bg-white text-neutral-950 font-black text-[9.5px] sm:text-[10.5px] inline-flex items-center justify-center shadow-xs transition-transform group-hover:scale-105"
+                >
+                  2
+                </span>
+              </button>
 
-            {/* Divider 2 */}
-            <div className="h-4 w-px bg-gray-200 dark:bg-neutral-800 shrink-0" />
+              {/* Divider 2 */}
+              <div className="h-4 w-px bg-gray-200 dark:bg-neutral-800 shrink-0" />
 
-            {/* Button 3: FOLLOWING */}
-            <button
-              type="button"
-              onClick={() => {
-                if (currentView !== 'home') onSelectView('home');
-                onSelectFeedTab('following');
-              }}
-              className={`relative h-full px-2.5 sm:px-4 rounded-full flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-bold uppercase tracking-wider transition-all duration-200 cursor-pointer select-none ${
-                feedTab === 'following'
-                  ? 'text-[#B87A00] dark:text-[#FFC928] bg-white dark:bg-[#161B22] shadow-xs ring-1 ring-[#FFC928]/40 dark:ring-[#FFC928]/60'
-                  : 'text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5'
-              }`}
-            >
-              <span>FOLLOWING</span>
-              <span
-                className={`px-1 sm:px-1.5 min-w-[16px] sm:min-w-[17px] h-[16px] sm:h-[17px] rounded-full font-black text-[9px] sm:text-[10px] inline-flex items-center justify-center transition-all ${
+              {/* Button 3: FOLLOWING */}
+              <button
+                type="button"
+                onClick={() => {
+                  onSelectFeedTab('following');
+                }}
+                className={`relative h-full px-2.5 sm:px-4 rounded-full flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-bold uppercase tracking-wider transition-all duration-200 cursor-pointer select-none ${
                   feedTab === 'following'
-                    ? 'bg-[#FFC928] text-neutral-950 scale-105 shadow-xs'
-                    : 'bg-neutral-200 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-400'
+                    ? 'text-[#B87A00] dark:text-[#FFC928] bg-white dark:bg-[#161B22] shadow-xs ring-1 ring-[#FFC928]/40 dark:ring-[#FFC928]/60'
+                    : 'text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5'
                 }`}
               >
-                3
-              </span>
-            </button>
-          </nav>
+                <span>FOLLOWING</span>
+                <span
+                  className={`px-1 sm:px-1.5 min-w-[16px] sm:min-w-[17px] h-[16px] sm:h-[17px] rounded-full font-black text-[9px] sm:text-[10px] inline-flex items-center justify-center transition-all ${
+                    feedTab === 'following'
+                      ? 'bg-[#FFC928] text-neutral-950 scale-105 shadow-xs'
+                      : 'bg-neutral-200 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-400'
+                  }`}
+                >
+                  3
+                </span>
+              </button>
+            </nav>
+          )}
         </div>
 
         {/* Right Side: Search Launcher, Theme Toggle, Notifications, User Avatar */}
