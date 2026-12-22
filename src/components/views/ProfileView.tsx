@@ -51,6 +51,7 @@ interface ProfileViewProps {
   onSharePost: (post: Post) => void;
   onDeletePost?: (postId: string) => void;
   onUserClick?: (user: User) => void;
+  onHashtagClick?: (tag: string) => void;
   onNavigateToMessages?: (targetUser: User) => void;
   onToast?: (msg: string) => void;
   onOpenCompanyAdmin?: (project: Project) => void;
@@ -72,6 +73,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   onSharePost,
   onDeletePost,
   onUserClick,
+  onHashtagClick,
   onNavigateToMessages,
   onToast,
 }) => {
@@ -982,6 +984,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 onShare={onSharePost}
                 onDelete={onDeletePost}
                 onAuthorClick={onUserClick}
+                onHashtagClick={onHashtagClick}
                 onToast={onToast}
               />
             ))

@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { 
   Search, 
   Bell, 
+  Mail,
   Check, 
   ExternalLink, 
   User as UserIcon, 
@@ -24,6 +25,7 @@ import {
   FeedTab, 
   User, 
   NotificationItem, 
+  Conversation,
   ViewType, 
   SearchFilterType, 
   Project, 
@@ -47,6 +49,10 @@ interface TopHeaderProps {
   currentUser: User;
   notifications: NotificationItem[];
   onMarkNotificationsRead: () => void;
+  conversations?: Conversation[];
+  onMarkConversationRead?: (conversationId: string) => void;
+  onMarkAllMessagesRead?: () => void;
+  onSelectConversation?: (conversationId: string) => void;
   onSelectView: (view: ViewType) => void;
   isDark: boolean;
   onToggleTheme: () => void;
@@ -80,6 +86,10 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   currentUser,
   notifications,
   onMarkNotificationsRead,
+  conversations = [],
+  onMarkConversationRead,
+  onMarkAllMessagesRead,
+  onSelectConversation,
   onSelectView,
   isDark,
   onToggleTheme,
@@ -101,6 +111,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   onOpenCreateStartup,
 }) => {
   const [showNotifications, setShowNotifications] = useState(false);
+  const [showMessages, setShowMessages] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [internalFilter, setInternalFilter] = useState<SearchFilterType>(activeSearchFilter);
@@ -116,15 +127,23 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   };
 
   const notifRef = useRef<HTMLDivElement>(null);
+  const messagesRef = useRef<HTMLDivElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
   const searchPaletteRef = useRef<HTMLDivElement>(null);
 
   const unreadCount = notifications.filter((n) => !n.isRead).length;
+  const unreadMessagesCount = conversations.reduce((acc, c) => acc + c.unreadCount, 0);
+  const sortedConversations = [...conversations].sort(
+    (a, b) => (b.unreadCount > 0 ? 1 : 0) - (a.unreadCount > 0 ? 1 : 0)
+  );
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (notifRef.current && !notifRef.current.contains(event.target as Node)) {
         setShowNotifications(false);
+      }
+      if (messagesRef.current && !messagesRef.current.contains(event.target as Node)) {
+        setShowMessages(false);
       }
       if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
         setShowUserMenu(false);
@@ -365,7 +384,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                     {activeFilter === 'projects' && (
                       <div className="space-y-1.5 pt-1">
                         <div className="flex items-center justify-between text-[11px] text-neutral-400 px-1 font-semibold uppercase tracking-wider">
-                          <span>Projects ({matchingProjects.length})</span>
+                          <span>Startups ({matchingProjects.length})</span>
                           <span className="text-[10px] text-neutral-500 lowercase">Press Enter to view all</span>
                         </div>
                         {matchingProjects.map((proj) => (
@@ -484,24 +503,142 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             )}
           </div>
 
-          {/* Theme Mode Toggle Button */}
-          <button
-            onClick={onToggleTheme}
-            className="p-2 rounded-xl text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors focus:outline-none flex items-center justify-center"
-            title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
-            aria-label={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
-          >
-            {isDark ? (
-              <Sun className="w-4 h-4 sm:w-5 sm:h-5 text-[#FFC928]" />
-            ) : (
-              <Moon className="w-4 h-4 sm:w-5 sm:h-5 text-neutral-600" />
+          {/* Messages Dropdown */}
+          <div className="relative" ref={messagesRef}>
+            <button
+              type="button"
+              onClick={() => {
+                setShowNotifications(false);
+                setShowUserMenu(false);
+                setIsSearchOpen(false);
+                setShowMessages((prev) => !prev);
+              }}
+              className="p-2 rounded-lg border border-gray-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300 hover:bg-gray-50 dark:hover:bg-neutral-800 transition-colors focus:outline-none relative cursor-pointer"
+              aria-label="View messages"
+              title="Messages"
+            >
+              <Mail className="w-4 h-4" />
+              {unreadMessagesCount > 0 && (
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#FFC928] ring-2 ring-white dark:ring-[#121316]" />
+              )}
+            </button>
+
+            {showMessages && (
+              <div className="absolute right-0 mt-2 w-80 sm:w-92 bg-white dark:bg-[#161B22] border border-gray-200 dark:border-neutral-800 rounded-2xl shadow-xl p-3 z-50 animate-in fade-in zoom-in-95 duration-100">
+                <div className="flex items-center justify-between px-2 pb-2 border-b border-neutral-100 dark:border-neutral-800">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-semibold text-neutral-900 dark:text-white">
+                      New Messages
+                    </span>
+                    {unreadMessagesCount > 0 && (
+                      <Badge count={unreadMessagesCount} variant="accent" size="xs" />
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {unreadMessagesCount > 0 && onMarkAllMessagesRead && (
+                      <button
+                        type="button"
+                        onClick={onMarkAllMessagesRead}
+                        className="text-[11px] font-medium text-[#B87A00] dark:text-[#FFC928] hover:underline cursor-pointer"
+                      >
+                        Mark all read
+                      </button>
+                    )}
+                    <span className="text-[11px] text-neutral-400">
+                      {unreadMessagesCount > 0
+                        ? `${unreadMessagesCount} unread`
+                        : `${conversations.length} chats`}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="divide-y divide-neutral-100 dark:divide-neutral-800/60 max-h-72 overflow-y-auto pt-1">
+                  {sortedConversations.length > 0 ? (
+                    sortedConversations.map((conv) => {
+                      const isUnread = conv.unreadCount > 0;
+                      const isGroup = Boolean(conv.isGroup && conv.participants && conv.participants.length > 1);
+                      const displayName = isGroup
+                        ? conv.groupTitle || conv.participants!.map((p) => p.name.split(' ')[0]).join(', ')
+                        : conv.participant.name;
+                      return (
+                        <button
+                          key={conv.id}
+                          type="button"
+                          onClick={() => {
+                            setShowMessages(false);
+                            if (isUnread) {
+                              onMarkConversationRead?.(conv.id);
+                            }
+                            if (onSelectConversation) {
+                              onSelectConversation(conv.id);
+                            } else {
+                              onSelectView('messages');
+                            }
+                          }}
+                          className={`w-full text-left py-2.5 px-2 rounded-xl transition-colors flex items-start gap-2.5 cursor-pointer ${
+                            isUnread
+                              ? 'bg-[#FFC928]/10 hover:bg-[#FFC928]/15 dark:bg-[#FFC928]/10 dark:hover:bg-[#FFC928]/15'
+                              : 'hover:bg-neutral-50 dark:hover:bg-neutral-800/50'
+                          }`}
+                        >
+                          <div className="relative shrink-0">
+                            <Avatar src={conv.participant.avatar} name={displayName} size="sm" />
+                            {isGroup && (
+                              <span className="absolute -bottom-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-neutral-900 dark:bg-white text-[#FFC928] dark:text-neutral-900 text-[9px] font-bold flex items-center justify-center ring-2 ring-white dark:ring-[#161B22]">
+                                {conv.participants!.length}
+                              </span>
+                            )}
+                            {isUnread && (
+                              <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#FFC928] ring-2 ring-white dark:ring-[#161B22]" />
+                            )}
+                          </div>
+                          <div className="flex-1 min-w-0 text-xs">
+                            <div className="flex items-center justify-between gap-2">
+                              <strong className="font-semibold text-neutral-900 dark:text-white truncate">
+                                {displayName}
+                              </strong>
+                              <span className="text-[10px] text-neutral-400 shrink-0 tabular-nums">
+                                {conv.lastMessageTime}
+                              </span>
+                            </div>
+                            <p className="text-[11px] font-medium text-neutral-700 dark:text-neutral-300 truncate mt-0.5">
+                              {conv.lastMessageSubject || 'No subject'}
+                            </p>
+                          </div>
+                        </button>
+                      );
+                    })
+                  ) : (
+                    <div className="py-6 text-center text-xs text-neutral-400">
+                      No new messages right now
+                    </div>
+                  )}
+                </div>
+
+                <div className="pt-2 mt-1 border-t border-neutral-100 dark:border-neutral-800">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowMessages(false);
+                      onSelectView('messages');
+                    }}
+                    className="w-full py-1.5 px-2 rounded-lg text-xs font-semibold text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <span>Open all messages</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
             )}
-          </button>
+          </div>
 
           {/* Notifications Dropdown */}
           <div className="relative" ref={notifRef}>
             <button
               onClick={() => {
+                setShowMessages(false);
+                setShowUserMenu(false);
+                setIsSearchOpen(false);
                 setShowNotifications(!showNotifications);
                 if (!showNotifications && unreadCount > 0) {
                   onMarkNotificationsRead();
@@ -567,6 +704,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
               type="button"
               onClick={() => {
                 setShowNotifications(false);
+                setShowMessages(false);
                 setIsSearchOpen(false);
                 setShowUserMenu((prev) => !prev);
               }}

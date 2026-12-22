@@ -47,6 +47,7 @@ interface PostCardProps {
   onShare: (post: Post) => void;
   onDelete?: (postId: string) => void;
   onAuthorClick?: (user: User) => void;
+  onHashtagClick?: (tag: string) => void;
   onToast?: (msg: string) => void;
   availableUsers?: User[];
 }
@@ -61,6 +62,7 @@ export const PostCard: React.FC<PostCardProps> = ({
   onShare,
   onDelete,
   onAuthorClick,
+  onHashtagClick,
   onToast,
   availableUsers,
 }) => {
@@ -123,10 +125,19 @@ export const PostCard: React.FC<PostCardProps> = ({
     const parts = text.split(/(#[a-zA-Z0-9_]+)/g);
     return parts.map((part, i) => {
       if (part.startsWith('#')) {
+        const tag = part.slice(1);
         return (
-          <span key={i} className="text-[#D97706] dark:text-amber-500 font-medium hover:underline cursor-pointer">
+          <button
+            key={i}
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onHashtagClick?.(tag);
+            }}
+            className="text-[#D97706] dark:text-amber-500 font-medium hover:underline cursor-pointer"
+          >
             {part}
-          </span>
+          </button>
         );
       }
       return part;
@@ -431,10 +442,19 @@ export const PostCard: React.FC<PostCardProps> = ({
         );
       }
       if (part.startsWith('#')) {
+        const tag = part.slice(1);
         return (
-          <span key={i} className="text-[#D97706] dark:text-amber-500 font-medium hover:underline cursor-pointer">
+          <button
+            key={i}
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onHashtagClick?.(tag);
+            }}
+            className="text-[#D97706] dark:text-amber-500 font-medium hover:underline cursor-pointer"
+          >
             {part}
-          </span>
+          </button>
         );
       }
       return <span key={i}>{part}</span>;

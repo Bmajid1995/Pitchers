@@ -19,7 +19,7 @@ const LEGAL_SECTIONS: { id: LegalSection; label: string; title: string; subtitle
     id: 'privacy',
     label: 'Privacy',
     title: 'Privacy Policy',
-    subtitle: 'How Pitchers, Inc collects, protects, uses, and lets you control your personal data.',
+    subtitle: 'How Pitchers Inc collects, protects, uses, and lets you control your personal data.',
   },
   {
     id: 'code-of-conduct',
@@ -116,7 +116,7 @@ export const LegalView: React.FC<LegalViewProps> = ({
                 </p>
               </div>
               <span className="text-[11px] font-medium text-neutral-400 shrink-0">
-                Effective 2026 · Pitchers, Inc
+                Effective 2026 · Pitchers Inc
               </span>
             </div>
           </div>
@@ -130,7 +130,7 @@ export const LegalView: React.FC<LegalViewProps> = ({
                     1. Introduction
                   </h2>
                   <p>
-                    Welcome to Pitchers (“Company”, “we”, “our”, “us”). These Terms and Conditions (“Terms”, “Terms of Service”) govern your use of our website, web application, and related services (together, “Service”) operated by Pitchers, Inc.
+                    Welcome to Pitchers (“Company”, “we”, “our”, “us”). These Terms and Conditions (“Terms”, “Terms of Service”) govern your use of our website, web application, and related services (together, “Service”) operated by Pitchers Inc.
                   </p>
                   <p>
                     Our Privacy Policy, Code of Conduct, and Content Policies also govern your use of our Service and explain how we collect, safeguard, and disclose information that results from your use of our pages. Your agreement with us includes these Terms, our Privacy Policy, our Code of Conduct, and our Content Policies (“Agreements”). By accessing or using the Service, you acknowledge that you have read, understood, and agree to be bound by these Agreements.
@@ -160,7 +160,7 @@ export const LegalView: React.FC<LegalViewProps> = ({
                     4. Content & Ownership
                   </h2>
                   <p>
-                    Our Service allows you to publish, link, store, share, and make available pitches, articles, company pages, job postings, comments, and media (“Content”). You retain full ownership of all Content you submit or display on the Service, and you grant Pitchers, Inc a limited, non-exclusive license to host, display, and distribute your Content solely in connection with operating and improving the Service.
+                    Our Service allows you to publish, link, store, share, and make available pitches, articles, company pages, job postings, comments, and media (“Content”). You retain full ownership of all Content you submit or display on the Service, and you grant Pitchers Inc a limited, non-exclusive license to host, display, and distribute your Content solely in connection with operating and improving the Service.
                   </p>
                 </section>
 
@@ -173,7 +173,7 @@ export const LegalView: React.FC<LegalViewProps> = ({
                   </p>
                   <ul className="list-disc pl-5 space-y-1.5">
                     <li>Use the Service in any way that violates applicable local, national, or international law.</li>
-                    <li>Impersonate Pitchers, Inc, a Pitchers employee, another user, or any startup or investor organization.</li>
+                    <li>Impersonate Pitchers Inc, a Pitchers employee, another user, or any startup or investor organization.</li>
                     <li>Publish articles, posts, or listings primarily for spam, automated scraping, or backlink/SEO farming.</li>
                     <li>Introduce viruses, trojans, or attempt unauthorized access to any servers or user data.</li>
                   </ul>
@@ -184,7 +184,7 @@ export const LegalView: React.FC<LegalViewProps> = ({
                     6. Intellectual Property & Copyright Policy (DMCA)
                   </h2>
                   <p>
-                    The Service and its original software, visual design, features, and trademarks are and will remain the exclusive property of Pitchers, Inc and its licensors. We respect intellectual property rights and respond promptly to valid copyright infringement notices and counter-notifications sent to{' '}
+                    The Service and its original software, visual design, features, and trademarks are and will remain the exclusive property of Pitchers Inc and its licensors. We respect intellectual property rights and respond promptly to valid copyright infringement notices and counter-notifications sent to{' '}
                     <span className="font-semibold text-neutral-900 dark:text-white">support@pitchers.io</span>.
                   </p>
                 </section>
@@ -194,7 +194,7 @@ export const LegalView: React.FC<LegalViewProps> = ({
                     7. Links to Other Web Sites
                   </h2>
                   <p>
-                    Our Service may contain links to external websites or third-party resources not owned or controlled by Pitchers, Inc. We assume no responsibility for the content, privacy practices, or availability of third-party websites.
+                    Our Service may contain links to external websites or third-party resources not owned or controlled by Pitchers Inc. We assume no responsibility for the content, privacy practices, or availability of third-party websites.
                   </p>
                 </section>
 
@@ -203,7 +203,7 @@ export const LegalView: React.FC<LegalViewProps> = ({
                     8. Disclaimer of Warranty
                   </h2>
                   <p>
-                    These Services are provided by Pitchers, Inc on an “as is” and “as available” basis. To the fullest extent permitted by law, Pitchers, Inc expressly disclaims all warranties of any kind, whether express, implied, or statutory, including implied warranties of merchantability, fitness for a particular purpose, non-infringement, and uninterrupted or error-free operation.
+                    These Services are provided by Pitchers Inc on an “as is” and “as available” basis. To the fullest extent permitted by law, Pitchers Inc expressly disclaims all warranties of any kind, whether express, implied, or statutory, including implied warranties of merchantability, fitness for a particular purpose, non-infringement, and uninterrupted or error-free operation.
                   </p>
                 </section>
 
@@ -212,7 +212,7 @@ export const LegalView: React.FC<LegalViewProps> = ({
                     9. Limitation of Liability
                   </h2>
                   <p>
-                    Except as prohibited by law, Pitchers, Inc and its directors, employees, partners, and affiliates shall not be liable for any indirect, incidental, special, consequential, or punitive damages resulting from your access to or use of the Service or interactions with other users.
+                    Except as prohibited by law, Pitchers Inc and its directors, employees, partners, and affiliates shall not be liable for any indirect, incidental, special, consequential, or punitive damages resulting from your access to or use of the Service or interactions with other users.
                   </p>
                 </section>
 
@@ -244,7 +244,7 @@ export const LegalView: React.FC<LegalViewProps> = ({
                     1. Introduction & Data Controller
                   </h2>
                   <p>
-                    Pitchers, Inc (“us”, “we”, or “our”) operates the Pitchers platform and acts as the Data Controller responsible for the personal data you share when using our website, community tools, and services. This Privacy Policy explains what data we collect, how we use it, and the controls available to you.
+                    Pitchers Inc (“us”, “we”, or “our”) operates the Pitchers platform and acts as the Data Controller responsible for the personal data you share when using our website, community tools, and services. This Privacy Policy explains what data we collect, how we use it, and the controls available to you.
                   </p>
                 </section>
 
@@ -385,7 +385,7 @@ export const LegalView: React.FC<LegalViewProps> = ({
                     3. Reporting & Moderation
                   </h2>
                   <p>
-                    Pitchers, Inc reserves the right to review, restrict, or remove any content that violates these policies. To report policy violations or submit an appeal, please contact{' '}
+                    Pitchers Inc reserves the right to review, restrict, or remove any content that violates these policies. To report policy violations or submit an appeal, please contact{' '}
                     <span className="font-semibold text-neutral-900 dark:text-white">support@pitchers.io</span>.
                   </p>
                 </section>
@@ -395,7 +395,7 @@ export const LegalView: React.FC<LegalViewProps> = ({
 
           {/* Bottom Legal Section Quick Switcher */}
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2 text-xs text-neutral-500">
-            <span>© 2026 Pitchers, Inc. All rights reserved.</span>
+            <span>© 2026 Pitchers Inc. All rights reserved.</span>
             <div className="flex flex-wrap items-center gap-3">
               {LEGAL_SECTIONS.map((s) => (
                 <button

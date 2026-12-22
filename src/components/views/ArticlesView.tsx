@@ -109,6 +109,7 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({
       <ArticleDetailView
         article={activeArticle}
         allArticles={articles}
+        currentUser={currentUser}
         onBack={() => setActiveArticle(null)}
         onSelectArticle={(art) => setActiveArticle(art)}
         onAuthorClick={onAuthorClick}

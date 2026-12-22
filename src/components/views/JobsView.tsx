@@ -11,6 +11,7 @@ interface JobsViewProps {
   onSaveJob: (jobId: string) => void;
   onToast?: (msg: string) => void;
   initialJobId?: string;
+  onActiveJobChange?: (jobId: string | undefined) => void;
 }
 
 export const JobsView: React.FC<JobsViewProps> = ({ 
@@ -18,7 +19,8 @@ export const JobsView: React.FC<JobsViewProps> = ({
   onApply, 
   onSaveJob, 
   onToast,
-  initialJobId 
+  initialJobId,
+  onActiveJobChange,
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedType, setSelectedType] = useState('All');
@@ -27,7 +29,7 @@ export const JobsView: React.FC<JobsViewProps> = ({
   const [applyingJob, setApplyingJob] = useState<Job | null>(null);
   const [selectedJobForDetails, setSelectedJobForDetails] = useState<Job | null>(null);
 
-  // Auto-select job if initialJobId is provided
+  // Auto-select or clear job when initialJobId changes
   React.useEffect(() => {
     if (initialJobId) {
       const found = jobs.find(
@@ -36,6 +38,8 @@ export const JobsView: React.FC<JobsViewProps> = ({
       if (found) {
         setSelectedJobForDetails(found);
       }
+    } else {
+      setSelectedJobForDetails(null);
     }
   }, [initialJobId, jobs]);
 
@@ -88,7 +92,10 @@ export const JobsView: React.FC<JobsViewProps> = ({
     return (
       <JobDetailView
         job={selectedJobForDetails}
-        onBack={() => setSelectedJobForDetails(null)}
+        onBack={() => {
+          setSelectedJobForDetails(null);
+          onActiveJobChange?.(undefined);
+        }}
         onApply={(jobId, note) => {
           onApply(jobId, note);
           setSelectedJobForDetails((curr) => curr && curr.id === jobId ? { ...curr, isApplied: true } : curr);
@@ -263,7 +270,10 @@ export const JobsView: React.FC<JobsViewProps> = ({
             return (
               <div
                 key={job.id}
-                onClick={() => setSelectedJobForDetails(job)}
+                onClick={() => {
+                  setSelectedJobForDetails(job);
+                  onActiveJobChange?.(job.id);
+                }}
                 className="bg-white dark:bg-[#12161D] border border-slate-200/90 dark:border-neutral-800 rounded-2xl p-5 shadow-xs hover:border-[#FFC928]/60 dark:hover:border-[#FFC928]/50 hover:shadow-md transition-all space-y-3 cursor-pointer group"
               >
                 <div className="flex items-start justify-between gap-3">
@@ -347,6 +357,7 @@ export const JobsView: React.FC<JobsViewProps> = ({
                       onClick={(e) => {
                         e.stopPropagation();
                         setSelectedJobForDetails(job);
+                        onActiveJobChange?.(job.id);
                       }}
                       className="px-3 py-1.5 rounded-xl text-xs font-semibold text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
                     >

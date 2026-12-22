@@ -1,8 +1,9 @@
-import { Post, User, Job, Conversation, PitchEvent, NotificationItem, Project } from '../types';
-import { INITIAL_POSTS, INITIAL_SUGGESTIONS, MOCK_JOBS, MOCK_CONVERSATIONS, MOCK_EVENTS, MOCK_NOTIFICATIONS, CURRENT_USER, MOCK_PROJECTS } from '../data/mockData';
+import { Post, User, Job, Conversation, PitchEvent, NotificationItem, Project, GroupItem } from '../types';
+import { INITIAL_POSTS, COMPANY_DEMO_POSTS, INITIAL_SUGGESTIONS, MOCK_JOBS, MOCK_CONVERSATIONS, MOCK_EVENTS, MOCK_NOTIFICATIONS, CURRENT_USER, MOCK_PROJECTS, MOCK_GROUPS } from '../data/mockData';
 
 const STORAGE_KEYS = {
   POSTS: 'pitchers_posts_v3',
+  COMPANY_POSTS_SEEDED: 'pitchers_company_posts_seeded_v1',
   SUGGESTIONS: 'pitchers_suggestions_v1',
   CURRENT_USER: 'pitchers_current_user_v1',
   JOBS: 'pitchers_jobs_v1',
@@ -10,17 +11,33 @@ const STORAGE_KEYS = {
   EVENTS: 'pitchers_events_v1',
   NOTIFICATIONS: 'pitchers_notifications_v1',
   PROJECTS: 'pitchers_projects_v1',
+  GROUPS: 'pitchers_groups_v1',
   THEME: 'pitchers_theme_mode',
 };
 
 export const getStoredPosts = (): Post[] => {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.POSTS);
-    if (raw) return JSON.parse(raw);
+    const alreadySeeded = localStorage.getItem(STORAGE_KEYS.COMPANY_POSTS_SEEDED) === '1';
+
+    if (raw) {
+      const parsed: Post[] = JSON.parse(raw);
+      if (!alreadySeeded) {
+        const existingIds = new Set(parsed.map((p) => p.id));
+        const missingDemo = COMPANY_DEMO_POSTS.filter((p) => !existingIds.has(p.id));
+        const merged = [...missingDemo, ...parsed];
+        localStorage.setItem(STORAGE_KEYS.POSTS, JSON.stringify(merged));
+        localStorage.setItem(STORAGE_KEYS.COMPANY_POSTS_SEEDED, '1');
+        return merged;
+      }
+      return parsed;
+    }
+
+    localStorage.setItem(STORAGE_KEYS.COMPANY_POSTS_SEEDED, '1');
   } catch (e) {
     console.error('Error reading posts from storage', e);
   }
-  return INITIAL_POSTS;
+  return [...COMPANY_DEMO_POSTS, ...INITIAL_POSTS];
 };
 
 export const saveStoredPosts = (posts: Post[]) => {
@@ -159,5 +176,23 @@ export const saveStoredProjects = (projects: Project[]) => {
     localStorage.setItem(STORAGE_KEYS.PROJECTS, JSON.stringify(projects));
   } catch (e) {
     console.error('Error saving projects', e);
+  }
+};
+
+export const getStoredGroups = (): GroupItem[] => {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.GROUPS);
+    if (raw) return JSON.parse(raw);
+  } catch (e) {
+    console.error('Error reading groups', e);
+  }
+  return MOCK_GROUPS;
+};
+
+export const saveStoredGroups = (groups: GroupItem[]) => {
+  try {
+    localStorage.setItem(STORAGE_KEYS.GROUPS, JSON.stringify(groups));
+  } catch (e) {
+    console.error('Error saving groups', e);
   }
 };

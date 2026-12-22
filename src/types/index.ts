@@ -12,7 +12,9 @@ export type ViewType =
   | 'create-startup'
   | 'company-admin'
   | 'my-companies'
-  | 'legal';
+  | 'legal'
+  | 'hashtag'
+  | 'groups';
 
 export type LegalSection = 'terms' | 'privacy' | 'code-of-conduct' | 'content-policies';
 
@@ -53,6 +55,7 @@ export interface NavBadges {
   search?: number;
   network?: number;
   events?: number;
+  groups?: number;
 }
 
 export interface ExperienceItem {
@@ -259,6 +262,9 @@ export interface Message {
 export interface Conversation {
   id: string;
   participant: User;
+  participants?: User[];
+  isGroup?: boolean;
+  groupTitle?: string;
   lastMessage: string;
   lastMessageSubject?: string;
   lastMessageTime: string;
@@ -289,4 +295,31 @@ export interface NotificationItem {
   targetText?: string;
   time: string;
   isRead: boolean;
+}
+
+export interface GroupPost {
+  id: string;
+  author: User;
+  content: string;
+  createdAt: string;
+  likesCount: number;
+  isLiked?: boolean;
+  commentsCount: number;
+}
+
+export interface GroupItem {
+  id: string;
+  name: string;
+  description: string;
+  category: string;
+  privacy: 'public' | 'private';
+  accentColor: string;
+  initials: string;
+  membersCount: number;
+  members: User[];
+  isJoined: boolean;
+  isAdmin?: boolean;
+  lastActivity: string;
+  unreadCount?: number;
+  posts: GroupPost[];
 }

@@ -32,6 +32,17 @@ interface CreateStartupPageProps {
   onAddPost?: (post: Partial<Post>) => void;
   onAddJob?: (job: Partial<Job>) => void;
   activeCompanyProject?: Project | null;
+  allProjects?: Project[];
+  onToggleFollowProject?: (projectId: string) => void;
+  posts?: Post[];
+  onLikePost?: (postId: string) => void;
+  onBookmarkPost?: (postId: string) => void;
+  onRepost?: (postId: string) => void;
+  onAddComment?: (postId: string, text: string, replyToCommentId?: string, replyToUser?: string, imageUrl?: string) => void;
+  onSharePost?: (post: Post) => void;
+  onDeletePost?: (postId: string) => void;
+  onAuthorClick?: (user: User) => void;
+  onHashtagClick?: (tag: string) => void;
 }
 
 // ----------------------------------------------------
@@ -137,6 +148,17 @@ export const CreateStartupPage: React.FC<CreateStartupPageProps> = ({
   onAddPost,
   onAddJob,
   activeCompanyProject,
+  allProjects = [],
+  onToggleFollowProject,
+  posts = [],
+  onLikePost,
+  onBookmarkPost,
+  onRepost,
+  onAddComment,
+  onSharePost,
+  onDeletePost,
+  onAuthorClick,
+  onHashtagClick,
 }) => {
   // Option selection: null means the user is on the 3-option chooser view
   const [selectedKind, setSelectedKind] = useState<VentureKind | null>(null);
@@ -295,8 +317,11 @@ export const CreateStartupPage: React.FC<CreateStartupPageProps> = ({
   if (createdProject) {
     return (
       <CompanyPageAdminView
+        key={createdProject.id}
         project={createdProject}
         currentUser={currentUser}
+        allProjects={allProjects}
+        posts={posts}
         onBack={() => {
           setCreatedProject(null);
           onBack();
@@ -305,12 +330,25 @@ export const CreateStartupPage: React.FC<CreateStartupPageProps> = ({
           setCreatedProject(updated);
           onCreateStartup(updated);
         }}
+        onSelectCompany={(proj) => {
+          setCreatedProject(proj);
+          onViewStartup?.(proj);
+        }}
+        onToggleFollowProject={onToggleFollowProject}
         onSelectView={onSelectView}
         onToast={onToast}
         isDark={isDark}
         onToggleTheme={onToggleTheme}
         onAddPost={onAddPost}
         onAddJob={onAddJob}
+        onLikePost={onLikePost}
+        onBookmarkPost={onBookmarkPost}
+        onRepost={onRepost}
+        onAddComment={onAddComment}
+        onSharePost={onSharePost}
+        onDeletePost={onDeletePost}
+        onAuthorClick={onAuthorClick}
+        onHashtagClick={onHashtagClick}
       />
     );
   }

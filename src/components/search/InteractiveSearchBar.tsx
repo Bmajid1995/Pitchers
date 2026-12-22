@@ -30,7 +30,7 @@ export const filterOptions: {
   placeholder: string;
 }[] = [
   { id: 'people', label: 'People', icon: Users, placeholder: 'Search people' },
-  { id: 'projects', label: 'Projects', icon: Box, placeholder: 'Search projects' },
+  { id: 'projects', label: 'Startups', icon: Box, placeholder: 'Search startups' },
   { id: 'jobs', label: 'Jobs', icon: Briefcase, placeholder: 'Search jobs' },
   { id: 'posts', label: 'Posts', icon: PenLine, placeholder: 'Search posts' },
   { id: 'articles', label: 'Articles', icon: PenTool, placeholder: 'Search articles' },

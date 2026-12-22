@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef, useMemo } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -7,13 +7,78 @@ import {
   Clock,
   Share2,
   ThumbsUp,
+  MessageSquare,
+  Heart,
+  Reply,
+  Send,
+  Trash2,
+  X,
 } from 'lucide-react';
-import { Article, User } from '../../types';
+import { Article, User, Comment, CommentReply } from '../../types';
+import { MOCK_USERS } from '../../data/mockData';
 import { Avatar } from '../common/Avatar';
+
+const ARTICLE_COMMENTS_STORAGE_KEY = 'pitchers_article_comments_v1';
+
+const getInitialArticleComments = (): Record<string, Comment[]> => ({
+  art_1: [
+    {
+      id: 'ac_1',
+      author: MOCK_USERS.rohankapoor,
+      createdAt: '2h ago',
+      content: 'Switching our product squad to written RFCs before sprint planning saved at least 6 hours of status meetings every week. Great breakdown.',
+      likesCount: 9,
+      isLiked: false,
+      replies: [
+        {
+          id: 'acr_1',
+          author: MOCK_USERS.sophieclarke,
+          createdAt: '1h ago',
+          content: 'Glad to hear it resonated! Once decisions live in writing, onboarding new teammates gets so much faster too.',
+          likesCount: 3,
+          isLiked: false,
+          replyToUser: MOCK_USERS.rohankapoor.name,
+        },
+      ],
+    },
+    {
+      id: 'ac_2',
+      author: MOCK_USERS.noahtremblay,
+      createdAt: '5h ago',
+      content: 'Async works best when leaders model crisp written updates first—otherwise teams fall back to quick calls.',
+      likesCount: 6,
+      isLiked: false,
+      replies: [],
+    },
+  ],
+  art_2: [
+    {
+      id: 'ac_3',
+      author: MOCK_USERS.liamcarter,
+      createdAt: '1d ago',
+      content: 'Every extra border taxes working memory—this is the exact rule I share during every design critique.',
+      likesCount: 12,
+      isLiked: false,
+      replies: [],
+    },
+  ],
+  art_3: [
+    {
+      id: 'ac_4',
+      author: MOCK_USERS.arjunmehta,
+      createdAt: '1d ago',
+      content: 'Retention curves over vanity growth every time. Would love a follow-up piece on how angels evaluate early pricing tests.',
+      likesCount: 8,
+      isLiked: false,
+      replies: [],
+    },
+  ],
+});
 
 interface ArticleDetailViewProps {
   article: Article;
   allArticles: Article[];
+  currentUser: User;
   onBack: () => void;
   onSelectArticle: (article: Article) => void;
   onAuthorClick?: (user: User) => void;
@@ -27,6 +92,7 @@ interface ArticleDetailViewProps {
 export const ArticleDetailView: React.FC<ArticleDetailViewProps> = ({
   article,
   allArticles,
+  currentUser,
   onBack,
   onSelectArticle,
   onAuthorClick,
@@ -37,9 +103,40 @@ export const ArticleDetailView: React.FC<ArticleDetailViewProps> = ({
   onToast,
 }) => {
   const [imageFailed, setImageFailed] = useState(false);
+  const [commentsByArticle, setCommentsByArticle] = useState<Record<string, Comment[]>>(() => {
+    try {
+      const saved = localStorage.getItem(ARTICLE_COMMENTS_STORAGE_KEY);
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return getInitialArticleComments();
+  });
+  const [commentText, setCommentText] = useState('');
+  const [replyingToId, setReplyingToId] = useState<string | null>(null);
+  const [replyToName, setReplyToName] = useState<string>('');
+  const [replyText, setReplyText] = useState('');
+
+  const commentInputRef = useRef<HTMLTextAreaElement>(null);
+  const commentsSectionRef = useRef<HTMLElement>(null);
+
+  const persistComments = (next: Record<string, Comment[]>) => {
+    setCommentsByArticle(next);
+    try {
+      localStorage.setItem(ARTICLE_COMMENTS_STORAGE_KEY, JSON.stringify(next));
+    } catch {}
+  };
+
+  const articleComments = commentsByArticle[article.id] || [];
+  const totalCommentsCount = useMemo(
+    () =>
+      articleComments.reduce((sum, c) => sum + 1 + (c.replies?.length || 0), 0),
+    [articleComments]
+  );
 
   useEffect(() => {
     setImageFailed(false);
+    setReplyingToId(null);
+    setReplyText('');
+    setCommentText('');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [article.id]);
 
@@ -48,6 +145,108 @@ export const ArticleDetailView: React.FC<ArticleDetailViewProps> = ({
       navigator.clipboard.writeText(window.location.href);
     }
     onToast?.(`Link copied for "${article.title}"`);
+  };
+
+  const scrollToComments = () => {
+    commentsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setTimeout(() => commentInputRef.current?.focus(), 350);
+  };
+
+  const handleSubmitComment = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = commentText.trim();
+    if (!trimmed) return;
+
+    const newComment: Comment = {
+      id: `ac_${Date.now()}`,
+      author: currentUser,
+      createdAt: 'Just now',
+      content: trimmed,
+      likesCount: 0,
+      isLiked: false,
+      replies: [],
+    };
+
+    const next = {
+      ...commentsByArticle,
+      [article.id]: [newComment, ...articleComments],
+    };
+    persistComments(next);
+    setCommentText('');
+    onToast?.('Comment posted');
+  };
+
+  const handleSubmitReply = (e: React.FormEvent, commentId: string) => {
+    e.preventDefault();
+    const trimmed = replyText.trim();
+    if (!trimmed) return;
+
+    const newReply: CommentReply = {
+      id: `acr_${Date.now()}`,
+      author: currentUser,
+      createdAt: 'Just now',
+      content: trimmed,
+      likesCount: 0,
+      isLiked: false,
+      replyToUser: replyToName || undefined,
+    };
+
+    const updated = articleComments.map((c) =>
+      c.id === commentId ? { ...c, replies: [...(c.replies || []), newReply] } : c
+    );
+    persistComments({ ...commentsByArticle, [article.id]: updated });
+    setReplyText('');
+    setReplyingToId(null);
+    setReplyToName('');
+    onToast?.('Reply posted');
+  };
+
+  const handleToggleLikeComment = (commentId: string) => {
+    const updated = articleComments.map((c) => {
+      if (c.id !== commentId) return c;
+      const nextLiked = !c.isLiked;
+      return {
+        ...c,
+        isLiked: nextLiked,
+        likesCount: nextLiked ? c.likesCount + 1 : Math.max(0, c.likesCount - 1),
+      };
+    });
+    persistComments({ ...commentsByArticle, [article.id]: updated });
+  };
+
+  const handleToggleLikeReply = (commentId: string, replyId: string) => {
+    const updated = articleComments.map((c) => {
+      if (c.id !== commentId) return c;
+      return {
+        ...c,
+        replies: (c.replies || []).map((r) => {
+          if (r.id !== replyId) return r;
+          const nextLiked = !r.isLiked;
+          return {
+            ...r,
+            isLiked: nextLiked,
+            likesCount: nextLiked ? r.likesCount + 1 : Math.max(0, r.likesCount - 1),
+          };
+        }),
+      };
+    });
+    persistComments({ ...commentsByArticle, [article.id]: updated });
+  };
+
+  const handleDeleteComment = (commentId: string) => {
+    const updated = articleComments.filter((c) => c.id !== commentId);
+    persistComments({ ...commentsByArticle, [article.id]: updated });
+    onToast?.('Comment deleted');
+  };
+
+  const handleDeleteReply = (commentId: string, replyId: string) => {
+    const updated = articleComments.map((c) =>
+      c.id === commentId
+        ? { ...c, replies: (c.replies || []).filter((r) => r.id !== replyId) }
+        : c
+    );
+    persistComments({ ...commentsByArticle, [article.id]: updated });
+    onToast?.('Reply deleted');
   };
 
   const relatedArticles = allArticles
@@ -87,6 +286,16 @@ export const ArticleDetailView: React.FC<ArticleDetailViewProps> = ({
           >
             <ThumbsUp className="w-3.5 h-3.5 shrink-0" />
             <span className="tabular-nums">{clapsCount}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={scrollToComments}
+            className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-neutral-800 bg-white dark:bg-[#12161D] text-neutral-700 dark:text-neutral-300 hover:border-[#FFC928] hover:text-[#B87A00] dark:hover:text-[#FFC928] transition-all cursor-pointer flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap shrink-0"
+            title="Jump to comments"
+          >
+            <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+            <span className="tabular-nums">{totalCommentsCount}</span>
           </button>
 
           <button
@@ -237,6 +446,16 @@ export const ArticleDetailView: React.FC<ArticleDetailViewProps> = ({
                 <Bookmark className={`w-3.5 h-3.5 ${isSaved ? 'fill-current' : ''}`} />
                 <span>{isSaved ? 'Saved to Library' : 'Save for Later'}</span>
               </button>
+
+              <button
+                type="button"
+                onClick={scrollToComments}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold border bg-neutral-50 dark:bg-neutral-900/60 border-slate-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
+              >
+                <MessageSquare className="w-3.5 h-3.5" />
+                <span>Comments</span>
+                <span className="tabular-nums text-neutral-400">· {totalCommentsCount}</span>
+              </button>
             </div>
 
             <button
@@ -250,6 +469,237 @@ export const ArticleDetailView: React.FC<ArticleDetailViewProps> = ({
           </div>
         </div>
       </article>
+
+      {/* Article Comments Section */}
+      <section
+        ref={commentsSectionRef}
+        id="article-comments"
+        className="bg-white dark:bg-[#12161D] border border-slate-200/90 dark:border-neutral-800 rounded-3xl p-5 sm:p-7 shadow-xs space-y-5 scroll-mt-20"
+      >
+        <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-neutral-800/80">
+          <div className="flex items-center gap-2">
+            <MessageSquare className="w-4 h-4 text-[#D99B00] dark:text-[#FFC928]" />
+            <h2 className="text-base font-bold text-neutral-900 dark:text-white tracking-tight">
+              Comments
+            </h2>
+            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#FFC928]/20 text-[#B87A00] dark:text-[#FFC928] tabular-nums">
+              {totalCommentsCount}
+            </span>
+          </div>
+          <span className="text-[11px] text-neutral-400">
+            Share your thoughts on this article
+          </span>
+        </div>
+
+        {/* New Comment Form */}
+        <form onSubmit={handleSubmitComment} className="space-y-3">
+          <div className="flex items-start gap-3">
+            <Avatar src={currentUser.avatar} name={currentUser.name} size="sm" />
+            <textarea
+              ref={commentInputRef}
+              rows={3}
+              value={commentText}
+              onChange={(e) => setCommentText(e.target.value)}
+              placeholder="Write a comment or share your perspective..."
+              className="flex-1 px-4 py-2.5 rounded-2xl bg-neutral-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-800 text-xs sm:text-[13px] text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:ring-1 focus:ring-[#FFC928] resize-none leading-relaxed"
+            />
+          </div>
+          <div className="flex items-center justify-end">
+            <button
+              type="submit"
+              disabled={!commentText.trim()}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#FFC928] hover:bg-[#F0BC1F] text-neutral-950 text-xs font-bold shadow-xs disabled:opacity-40 disabled:cursor-not-allowed transition-all active:scale-95 cursor-pointer"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>Post Comment</span>
+            </button>
+          </div>
+        </form>
+
+        {/* Comments List */}
+        {articleComments.length > 0 ? (
+          <div className="space-y-4 pt-2 divide-y divide-slate-100 dark:divide-neutral-800/70">
+            {articleComments.map((comment) => {
+              const isMine = comment.author.id === currentUser.id;
+              return (
+                <div key={comment.id} className="pt-4 first:pt-0 space-y-2.5">
+                  <div className="flex items-start gap-3">
+                    <button
+                      type="button"
+                      onClick={() => onAuthorClick?.(comment.author)}
+                      className="shrink-0 cursor-pointer"
+                    >
+                      <Avatar src={comment.author.avatar} name={comment.author.name} size="sm" />
+                    </button>
+
+                    <div className="flex-1 min-w-0 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <button
+                            type="button"
+                            onClick={() => onAuthorClick?.(comment.author)}
+                            className="text-xs sm:text-[13px] font-bold text-neutral-900 dark:text-white hover:underline cursor-pointer"
+                          >
+                            {comment.author.name}
+                          </button>
+                          <span className="text-[11px] text-neutral-400">· {comment.createdAt}</span>
+                        </div>
+                        {isMine && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteComment(comment.id)}
+                            className="p-1 rounded-lg text-neutral-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 transition-colors cursor-pointer"
+                            title="Delete comment"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+
+                      <p className="text-xs sm:text-[13.5px] text-neutral-700 dark:text-neutral-200 leading-relaxed whitespace-pre-line">
+                        {comment.content}
+                      </p>
+
+                      <div className="flex items-center gap-4 pt-0.5 text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleLikeComment(comment.id)}
+                          className={`inline-flex items-center gap-1 py-0.5 transition-colors cursor-pointer ${
+                            comment.isLiked
+                              ? 'text-rose-500 font-semibold'
+                              : 'hover:text-rose-500'
+                          }`}
+                        >
+                          <Heart className={`w-3.5 h-3.5 ${comment.isLiked ? 'fill-rose-500' : ''}`} />
+                          <span className="tabular-nums">{comment.likesCount}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setReplyingToId(comment.id);
+                            setReplyToName(comment.author.name);
+                            setReplyText('');
+                          }}
+                          className="inline-flex items-center gap-1 py-0.5 hover:text-neutral-900 dark:hover:text-white transition-colors cursor-pointer"
+                        >
+                          <Reply className="w-3.5 h-3.5" />
+                          <span>Reply</span>
+                        </button>
+                      </div>
+
+                      {/* Threaded Replies */}
+                      {comment.replies && comment.replies.length > 0 && (
+                        <div className="mt-3 pl-3.5 border-l-2 border-[#FFC928]/45 space-y-2.5">
+                          {comment.replies.map((reply) => {
+                            const isReplyMine = reply.author.id === currentUser.id;
+                            return (
+                              <div
+                                key={reply.id}
+                                className="flex items-start gap-2.5 p-2.5 rounded-2xl bg-neutral-50/80 dark:bg-neutral-900/50 border border-slate-100 dark:border-neutral-800/80"
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => onAuthorClick?.(reply.author)}
+                                  className="shrink-0 cursor-pointer"
+                                >
+                                  <Avatar src={reply.author.avatar} name={reply.author.name} size="xs" />
+                                </button>
+                                <div className="flex-1 min-w-0 space-y-1">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      <button
+                                        type="button"
+                                        onClick={() => onAuthorClick?.(reply.author)}
+                                        className="text-xs font-bold text-neutral-900 dark:text-white hover:underline cursor-pointer"
+                                      >
+                                        {reply.author.name}
+                                      </button>
+                                      {reply.replyToUser && (
+                                        <span className="text-[10px] text-neutral-400">
+                                          replied to <span className="text-[#B87A00] dark:text-[#FFC928] font-medium">@{reply.replyToUser}</span>
+                                        </span>
+                                      )}
+                                      <span className="text-[10px] text-neutral-400">· {reply.createdAt}</span>
+                                    </div>
+                                    {isReplyMine && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDeleteReply(comment.id, reply.id)}
+                                        className="p-0.5 rounded text-neutral-400 hover:text-red-500 cursor-pointer"
+                                        title="Delete reply"
+                                      >
+                                        <Trash2 className="w-3 h-3" />
+                                      </button>
+                                    )}
+                                  </div>
+                                  <p className="text-xs text-neutral-700 dark:text-neutral-200 leading-relaxed whitespace-pre-line">
+                                    {reply.content}
+                                  </p>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleToggleLikeReply(comment.id, reply.id)}
+                                    className={`inline-flex items-center gap-1 text-[10.5px] font-medium transition-colors cursor-pointer ${
+                                      reply.isLiked
+                                        ? 'text-rose-500 font-semibold'
+                                        : 'text-neutral-400 hover:text-rose-500'
+                                    }`}
+                                  >
+                                    <Heart className={`w-3 h-3 ${reply.isLiked ? 'fill-rose-500' : ''}`} />
+                                    <span className="tabular-nums">{reply.likesCount}</span>
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      {/* Inline Reply Box */}
+                      {replyingToId === comment.id && (
+                        <form
+                          onSubmit={(e) => handleSubmitReply(e, comment.id)}
+                          className="mt-2.5 flex items-center gap-2 pl-3.5 border-l-2 border-[#FFC928]/60"
+                        >
+                          <input
+                            type="text"
+                            autoFocus
+                            value={replyText}
+                            onChange={(e) => setReplyText(e.target.value)}
+                            placeholder={`Reply to ${replyToName}...`}
+                            className="flex-1 px-3 py-1.5 rounded-xl bg-neutral-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 text-xs text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:ring-1 focus:ring-[#FFC928]"
+                          />
+                          <button
+                            type="submit"
+                            disabled={!replyText.trim()}
+                            className="px-3 py-1.5 rounded-xl bg-[#FFC928] hover:bg-[#F0BC1F] text-neutral-950 text-xs font-bold disabled:opacity-40 cursor-pointer"
+                          >
+                            Reply
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setReplyingToId(null);
+                              setReplyText('');
+                            }}
+                            className="p-1 rounded-lg text-neutral-400 hover:text-neutral-700 dark:hover:text-white cursor-pointer"
+                            title="Cancel reply"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </form>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="py-6 text-center text-xs text-neutral-400">
+            No comments yet. Be the first to share your thoughts!
+          </div>
+        )}
+      </section>
 
       {/* Continue Reading / Related Publications */}
       {relatedArticles.length > 0 && (

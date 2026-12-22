@@ -6,6 +6,7 @@ import {
   Users, 
   Calendar, 
   Mail, 
+  UsersRound,
   Sun,
   Moon,
   Bookmark,
@@ -53,6 +54,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'network' as ViewType, label: 'Network', icon: Users, badge: badges?.network ?? 2 },
     { id: 'events' as ViewType, label: 'Events', icon: Calendar, badge: badges?.events ?? 3 },
     { id: 'messages' as ViewType, label: 'Messages', icon: Mail, badge: badges?.messages ?? unreadMessagesCount ?? 3 },
+    { id: 'groups' as ViewType, label: 'Group', icon: UsersRound, badge: badges?.groups },
   ];
 
   return (
@@ -220,7 +222,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             {isDark ? <Sun className="w-3.5 h-3.5 text-[#FFC928]" /> : <Moon className="w-3.5 h-3.5 text-neutral-400" />}
             <span>{isDark ? 'Dark Mode' : 'Light Mode'}</span>
           </button>
-          <span className="text-[10px] text-neutral-600">v2.4</span>
+          <span className="text-[10px] font-medium tracking-wider text-neutral-500 uppercase">BETA</span>
         </div>
 
         {/* Terms · Privacy & Copyright Footer */}
@@ -243,7 +245,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </button>
           </div>
           <p className="text-[10.5px] text-neutral-500 tracking-tight">
-            © 2026 Pitchers, Inc
+            © 2026 Pitchers Inc
           </p>
         </div>
       </div>

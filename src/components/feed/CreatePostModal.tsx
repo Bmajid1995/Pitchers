@@ -36,6 +36,7 @@ interface CreatePostModalProps {
   currentUser: User;
   onPublish: (newPost: Partial<Post>) => void;
   initialMode?: ComposerMode;
+  initialText?: string;
 }
 
 export const CreatePostModal: React.FC<CreatePostModalProps> = ({
@@ -44,6 +45,7 @@ export const CreatePostModal: React.FC<CreatePostModalProps> = ({
   currentUser,
   onPublish,
   initialMode = 'photo',
+  initialText,
 }) => {
   const [activeMode, setActiveMode] = useState<ComposerMode>(initialMode);
   const [content, setContent] = useState('');
@@ -93,12 +95,15 @@ export function matchCoFounders(founderA: FounderProfile, founderB: FounderProfi
   const videoFileInputRef = useRef<HTMLInputElement>(null);
   const [videoFile, setVideoFile] = useState<{ name: string; size: string; url: string } | null>(null);
 
-  // Sync mode if initialMode changes on open
+  // Sync mode and initial text on open
   useEffect(() => {
     if (isOpen && initialMode) {
       setActiveMode(initialMode);
     }
-  }, [isOpen, initialMode]);
+    if (isOpen && initialText) {
+      setContent(initialText);
+    }
+  }, [isOpen, initialMode, initialText]);
 
   if (!isOpen) return null;
 

@@ -1,4 +1,4 @@
-import { User, Post, Article, Job, Conversation, PitchEvent, NotificationItem, Project } from '../types';
+import { User, Post, Article, Job, Conversation, PitchEvent, NotificationItem, Project, GroupItem } from '../types';
 
 export const CURRENT_USER: User = {
   id: 'user_chnouman',
@@ -463,6 +463,167 @@ For professionals entering the creator economy or climbing executive leadership 
   }
 ];
 
+export const COMPANY_DEMO_POSTS: Post[] = [
+  {
+    id: 'post_tsf_photo_1',
+    author: {
+      ...CURRENT_USER,
+      id: 'company_testing_startup_flow',
+      name: 'Testing Startup Flow',
+      handle: 'testing-startup-flow',
+      role: 'Creative Atelier Page',
+      company: 'Testing Startup Flow',
+    },
+    createdAt: '2h',
+    title: 'Inside Our Design Sprint Studio',
+    content: 'Wrapped a 4-day brand & product sprint with our founding design partners this week. Moving from raw wireframes to an interactive prototype in under 96 hours keeps everyone aligned on what actually matters.\n\n#CreativeAtelier #ProductDesign #Startups',
+    categoryTag: '📢 Company Update',
+    postType: 'photo',
+    mediaUrl: '/src/assets/images/post_workspace_minimal_1790534763053.jpg',
+    mediaType: 'image',
+    likesCount: 48,
+    isLiked: false,
+    commentsCount: 2,
+    repostsCount: 9,
+    isReposted: false,
+    isBookmarked: false,
+    views: 1240,
+    comments: [
+      {
+        id: 'cmt_tsf_1',
+        author: MOCK_USERS.sophieclarke,
+        createdAt: '1h',
+        content: 'Love the calm workspace setup! Four-day sprints are such a cheat code for early teams.',
+        likesCount: 6,
+        replies: []
+      },
+      {
+        id: 'cmt_tsf_2',
+        author: MOCK_USERS.mumar,
+        createdAt: '40m',
+        content: 'Would love to see a breakdown of the prototype testing rubric you used.',
+        likesCount: 3,
+        replies: []
+      }
+    ]
+  },
+  {
+    id: 'post_tsf_launch_1',
+    author: {
+      ...CURRENT_USER,
+      id: 'company_testing_startup_flow',
+      name: 'Testing Startup Flow',
+      handle: 'testing-startup-flow',
+      role: 'Creative Atelier Page',
+      company: 'Testing Startup Flow',
+    },
+    createdAt: '1d',
+    title: 'Announcing Testing Startup Flow: Creative Atelier',
+    content: 'Excited to officially launch Testing Startup Flow on Pitchers! We help founders craft bold digital products, design systems, and pitch experiences that stand out from day one.\n\nCategory: Creative Atelier · Stage: Early Stage\n\n#StartupLaunch #Design #Founders',
+    categoryTag: '🚀 Startup Launch',
+    postType: 'standard',
+    likesCount: 84,
+    isLiked: true,
+    commentsCount: 1,
+    repostsCount: 17,
+    isReposted: false,
+    isBookmarked: false,
+    views: 2150,
+    comments: [
+      {
+        id: 'cmt_tsf_3',
+        author: MOCK_USERS.noahtremblay,
+        createdAt: '18h',
+        content: 'Congrats on the launch! Excited to follow the journey.',
+        likesCount: 4,
+        replies: []
+      }
+    ]
+  },
+  {
+    id: 'post_tsf_poll_1',
+    author: {
+      ...CURRENT_USER,
+      id: 'company_testing_startup_flow',
+      name: 'Testing Startup Flow',
+      handle: 'testing-startup-flow',
+      role: 'Creative Atelier Page',
+      company: 'Testing Startup Flow',
+    },
+    createdAt: '3d',
+    content: 'We are putting together our next open-source founder toolkit. Which resource would help your team the most right now?\n\n#CommunityPoll #Founders #DesignSystems',
+    categoryTag: '📢 Company Update',
+    postType: 'poll',
+    poll: {
+      question: 'What should we publish next for early-stage teams?',
+      totalVotes: 64,
+      options: [
+        { id: 'tsf_opt_1', text: 'Investor pitch deck Figma template', votes: 29 },
+        { id: 'tsf_opt_2', text: 'Startup brand identity checklist', votes: 18 },
+        { id: 'tsf_opt_3', text: 'Landing page conversion teardown', votes: 17 }
+      ]
+    },
+    likesCount: 31,
+    isLiked: false,
+    commentsCount: 0,
+    repostsCount: 5,
+    isReposted: false,
+    isBookmarked: false,
+    views: 890,
+    comments: []
+  },
+  {
+    id: 'post_kroma_1',
+    author: {
+      ...MOCK_USERS.elena,
+      id: 'company_kroma',
+      name: 'Kroma Design System',
+      handle: 'kroma-design-system',
+      role: 'Design Systems Page',
+      company: 'Kroma Design System',
+    },
+    createdAt: '5h',
+    title: 'Kroma v2.4 Token Pipeline',
+    content: 'Just shipped automated dark/light contrast validation inside our token CLI. Teams now catch WCAG issues directly in pull requests before anything reaches staging.\n\n#DesignSystems #Accessibility #React',
+    categoryTag: '📢 Company Update',
+    postType: 'photo',
+    mediaUrl: '/src/assets/images/post_collaborative_tech_1790534782537.jpg',
+    mediaType: 'image',
+    likesCount: 112,
+    isLiked: false,
+    commentsCount: 1,
+    repostsCount: 24,
+    isReposted: false,
+    isBookmarked: false,
+    views: 2680,
+    comments: []
+  },
+  {
+    id: 'post_pstudio_1',
+    author: {
+      ...CURRENT_USER,
+      id: 'company_pitchers_studio',
+      name: 'Pitchers Studio',
+      handle: 'pitchers-studio',
+      role: 'Venture Tools Page',
+      company: 'Pitchers Studio',
+    },
+    createdAt: '2d',
+    title: 'Announcing Pitchers Studio Public Beta',
+    content: 'Live investor deck collaboration is now open in Public Beta! Build data-driven pitch decks, share gated demo links, and track slide engagement in one calm workspace.\n\n#StartupLaunch #VentureTools #Founders',
+    categoryTag: '🚀 Startup Launch',
+    postType: 'standard',
+    likesCount: 156,
+    isLiked: false,
+    commentsCount: 1,
+    repostsCount: 38,
+    isReposted: false,
+    isBookmarked: false,
+    views: 3420,
+    comments: []
+  }
+];
+
 export const INITIAL_SUGGESTIONS: User[] = [
   MOCK_USERS.mumar,
   MOCK_USERS.sophieclarke,
@@ -830,7 +991,7 @@ export const MOCK_CONVERSATIONS: Conversation[] = [
     lastMessage: 'Sent over the updated design system token draft for your feedback.',
     lastMessageSubject: 'Design Tokens v2 Draft',
     lastMessageTime: 'Yesterday',
-    unreadCount: 0,
+    unreadCount: 1,
     messages: [
       {
         id: 'm_4',
@@ -839,7 +1000,7 @@ export const MOCK_CONVERSATIONS: Conversation[] = [
         subject: 'Design Tokens v2 Draft',
         text: 'Sent over the updated design system token draft for your feedback.',
         timestamp: 'Yesterday',
-        isRead: true,
+        isRead: false,
       }
     ]
   },
@@ -849,7 +1010,7 @@ export const MOCK_CONVERSATIONS: Conversation[] = [
     lastMessage: 'Let’s sync next Tuesday regarding the seed round intro.',
     lastMessageSubject: 'Seed Round Intro',
     lastMessageTime: 'Jul 2',
-    unreadCount: 0,
+    unreadCount: 1,
     messages: [
       {
         id: 'm_5',
@@ -858,7 +1019,7 @@ export const MOCK_CONVERSATIONS: Conversation[] = [
         subject: 'Seed Round Intro',
         text: 'Let’s sync next Tuesday regarding the seed round intro.',
         timestamp: 'Jul 2',
-        isRead: true,
+        isRead: false,
       }
     ]
   }
@@ -1021,5 +1182,141 @@ export const MOCK_PROJECTS: Project[] = [
     stage: 'Open Source',
     tags: ['Markdown', 'Editorial', 'TypeScript', 'Typography'],
     link: 'https://journal-minimal.org',
+  },
+];
+
+export const MOCK_GROUPS: GroupItem[] = [
+  {
+    id: 'grp_product_designers',
+    name: 'Product Designers Circle',
+    description: 'Weekly critiques, onboarding teardowns, design tokens, and practical UX patterns from shipping designers.',
+    category: 'Design & UX',
+    privacy: 'public',
+    accentColor: '#FFC928',
+    initials: 'PD',
+    membersCount: 128,
+    members: [CURRENT_USER, MOCK_USERS.sophieclarke, MOCK_USERS.liamcarter, MOCK_USERS.snehareddy],
+    isJoined: true,
+    isAdmin: true,
+    lastActivity: '12m ago',
+    unreadCount: 3,
+    posts: [
+      {
+        id: 'gp_1',
+        author: MOCK_USERS.sophieclarke,
+        content: 'Sharing our latest sign-up funnel experiment here before the Friday critique — cutting 2 optional fields lifted day-1 activation by 14%. Would love feedback on the empty state copy!',
+        createdAt: '12m ago',
+        likesCount: 18,
+        isLiked: false,
+        commentsCount: 6,
+      },
+      {
+        id: 'gp_2',
+        author: MOCK_USERS.liamcarter,
+        content: 'Quick question for folks maintaining dark mode palettes: do you use separate elevation surface tokens or subtle border alpha steps for nested cards?',
+        createdAt: '3h ago',
+        likesCount: 11,
+        isLiked: true,
+        commentsCount: 9,
+      },
+    ],
+  },
+  {
+    id: 'grp_seed_founders',
+    name: 'Seed Founders Club',
+    description: 'Private peer group for pre-seed and seed founders swapping deck feedback, angel intros, and hiring playbooks.',
+    category: 'Founders & Startups',
+    privacy: 'private',
+    accentColor: '#1E293B',
+    initials: 'SF',
+    membersCount: 64,
+    members: [CURRENT_USER, MOCK_USERS.noahtremblay, MOCK_USERS.arjunmehta, MOCK_USERS.rohankapoor],
+    isJoined: true,
+    lastActivity: '1h ago',
+    unreadCount: 1,
+    posts: [
+      {
+        id: 'gp_3',
+        author: MOCK_USERS.noahtremblay,
+        content: 'Office hours this Thursday at 5 PM BST — drop a 3-line summary of your pitch deck if you want blunt angel feedback before demo day.',
+        createdAt: '1h ago',
+        likesCount: 24,
+        isLiked: false,
+        commentsCount: 12,
+      },
+    ],
+  },
+  {
+    id: 'grp_frontend_systems',
+    name: 'Frontend & Design Systems',
+    description: 'Deep dives into React architecture, Tailwind token pipelines, accessibility audits, and UI performance.',
+    category: 'Engineering',
+    privacy: 'public',
+    accentColor: '#0F766E',
+    initials: 'FS',
+    membersCount: 215,
+    members: [CURRENT_USER, MOCK_USERS.mumar, MOCK_USERS.tylerreed],
+    isJoined: true,
+    lastActivity: 'Yesterday',
+    unreadCount: 0,
+    posts: [
+      {
+        id: 'gp_4',
+        author: MOCK_USERS.mumar,
+        content: 'Benchmarking CSS container queries vs ResizeObserver hooks across our dashboard tables. Eliminating layout thrash shaved ~40ms off tab switches.',
+        createdAt: 'Yesterday',
+        likesCount: 31,
+        isLiked: false,
+        commentsCount: 7,
+      },
+    ],
+  },
+  {
+    id: 'grp_remote_leaders',
+    name: 'Async & Remote Leaders',
+    description: 'Playbooks for distributed product teams, crisp RFC writing, and building high-trust remote engineering cultures.',
+    category: 'Leadership',
+    privacy: 'public',
+    accentColor: '#7C3AED',
+    initials: 'AR',
+    membersCount: 92,
+    members: [MOCK_USERS.tylerreed, MOCK_USERS.sophieclarke, MOCK_USERS.rohankapoor],
+    isJoined: false,
+    lastActivity: '2h ago',
+    posts: [
+      {
+        id: 'gp_5',
+        author: MOCK_USERS.tylerreed,
+        content: 'Replaced our Monday status standup with a 5-bullet async check-in doc last quarter. Best calendar decision we made all year.',
+        createdAt: '2h ago',
+        likesCount: 19,
+        isLiked: false,
+        commentsCount: 4,
+      },
+    ],
+  },
+  {
+    id: 'grp_ux_research',
+    name: 'UX Research Lab',
+    description: 'Discuss user interviews, usability testing scripts, synthesis workflows, and turning qualitative insights into roadmaps.',
+    category: 'Design & UX',
+    privacy: 'public',
+    accentColor: '#D97706',
+    initials: 'UR',
+    membersCount: 147,
+    members: [MOCK_USERS.snehareddy, MOCK_USERS.sophieclarke],
+    isJoined: false,
+    lastActivity: '4h ago',
+    posts: [
+      {
+        id: 'gp_6',
+        author: MOCK_USERS.snehareddy,
+        content: 'Sharing our lightweight 15-minute interview guide template that keeps early validation calls focused on past behavior instead of hypotheticals.',
+        createdAt: '4h ago',
+        likesCount: 27,
+        isLiked: false,
+        commentsCount: 8,
+      },
+    ],
   },
 ];

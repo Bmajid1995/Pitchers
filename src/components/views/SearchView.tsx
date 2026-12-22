@@ -249,7 +249,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
             <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-neutral-800">
               <h3 className="text-xs font-semibold text-neutral-400 uppercase tracking-wider flex items-center gap-2">
                 <Box className="w-3.5 h-3.5 text-[#FFC928]" />
-                <span>Projects & Ventures</span>
+                <span>Startups & Ventures</span>
               </h3>
               <Badge count={matchingProjects.length} variant="accent" size="xs" />
             </div>
@@ -400,7 +400,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
               No matching results found for "{query}"
             </p>
             <p className="text-xs text-neutral-400">
-              Try switching filters (e.g. People, Projects, Jobs) or trying different keywords.
+              Try switching filters (e.g. People, Startups, Jobs) or trying different keywords.
             </p>
           </div>
         )}

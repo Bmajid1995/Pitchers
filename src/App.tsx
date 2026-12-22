@@ -21,7 +21,9 @@ import {
   CommentReply,
   Comment,
   Project,
-  LegalSection
+  LegalSection,
+  GroupItem,
+  GroupPost
 } from './types';
 import { 
   CURRENT_USER, 
@@ -52,6 +54,8 @@ import {
   saveStoredNotifications,
   getStoredProjects,
   saveStoredProjects,
+  getStoredGroups,
+  saveStoredGroups,
 } from './utils/storage';
 
 import { Sidebar } from './components/layout/Sidebar';
@@ -67,6 +71,8 @@ import { PeopleSuggestions } from './components/sidebar/PeopleSuggestions';
 import { PromotionalWidget } from './components/sidebar/PromotionalWidget';
 import { RolesForYouWidget } from './components/sidebar/RolesForYouWidget';
 import { ArticlesSidebarWidget } from './components/sidebar/ArticlesSidebarWidget';
+import { StartupsSidebarWidget } from './components/sidebar/StartupsSidebarWidget';
+import { SimilarJobsWidget } from './components/sidebar/SimilarJobsWidget';
 import { FeedTabs } from './components/feed/FeedTabs';
 
 // Views
@@ -82,6 +88,8 @@ import { SettingsView } from './components/views/SettingsView';
 import { CreateStartupPage } from './components/views/CreateStartupPage';
 import { MyCompaniesView } from './components/views/MyCompaniesView';
 import { LegalView } from './components/views/LegalView';
+import { HashtagView } from './components/views/HashtagView';
+import { GroupsView } from './components/views/GroupsView';
 
 export default function App() {
   // Theme state
@@ -114,18 +122,29 @@ export default function App() {
   const [conversations, setConversations] = useState<Conversation[]>(getStoredConversations);
   const [events, setEvents] = useState<PitchEvent[]>(getStoredEvents);
   const [notifications, setNotifications] = useState<NotificationItem[]>(getStoredNotifications);
+  const [groups, setGroups] = useState<GroupItem[]>(getStoredGroups);
 
   // Modals & UI states
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isCreateStartupModalOpen, setIsCreateStartupModalOpen] = useState(false);
   const [createInitialMode, setCreateInitialMode] = useState<ComposerMode | undefined>();
+  const [createInitialText, setCreateInitialText] = useState<string | undefined>();
   const [sharingPost, setSharingPost] = useState<Post | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isProfilePublicView, setIsProfilePublicView] = useState(false);
   const [isHeaderEditProfileOpen, setIsHeaderEditProfileOpen] = useState(false);
   const [activeCompanyProject, setActiveCompanyProject] = useState<Project | null>(null);
   const [initialJobIdForJobsView, setInitialJobIdForJobsView] = useState<string | undefined>();
+  const [activeConversationIdForMessagesView, setActiveConversationIdForMessagesView] = useState<string | undefined>();
   const [activeLegalSection, setActiveLegalSection] = useState<LegalSection>('terms');
+  const [activeHashtag, setActiveHashtag] = useState<string>('ProductDesign');
+  const [followedHashtags, setFollowedHashtags] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem('pitchers_followed_hashtags');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return [];
+  });
 
   // Articles state for synced right-side category grid & reader
   const [selectedArticleCategory, setSelectedArticleCategory] = useState<string>('All');
@@ -365,7 +384,14 @@ export default function App() {
       createdAt: 'Just now',
       content: newPostData.content || '',
       title: newPostData.title,
-      categoryTag: '📢 Company Update',
+      categoryTag: newPostData.categoryTag || '📢 Company Update',
+      postType: newPostData.postType,
+      mediaUrl: newPostData.mediaUrl,
+      mediaType: newPostData.mediaType,
+      poll: newPostData.poll,
+      jobData: newPostData.jobData,
+      eventData: newPostData.eventData,
+      codeData: newPostData.codeData,
       likesCount: 0,
       isLiked: false,
       commentsCount: 0,
@@ -467,6 +493,23 @@ export default function App() {
     saveStoredJobs(updated);
   };
 
+  const handleToggleFollowProject = (projectId: string) => {
+    const updated = projects.map((proj) => {
+      if (proj.id === projectId) {
+        const isFollowing = !proj.isFollowing;
+        showToast(isFollowing ? `Following ${proj.title}` : `Unfollowed ${proj.title}`);
+        return {
+          ...proj,
+          isFollowing,
+          followersCount: Math.max(0, (proj.followersCount ?? 0) + (isFollowing ? 1 : -1)),
+        };
+      }
+      return proj;
+    });
+    setProjects(updated);
+    saveStoredProjects(updated);
+  };
+
   // Messages Actions
   const handleSendMessage = (conversationId: string, text: string, subject?: string, recipientUser?: User) => {
     const trimmedSubject = subject?.trim() || undefined;
@@ -474,7 +517,6 @@ export default function App() {
       id: `msg_${Date.now()}`,
       senderId: currentUser.id,
       receiverId: recipientUser?.id || '',
-      subject: trimmedSubject,
       text,
       timestamp: 'Just now',
       isRead: true,
@@ -488,7 +530,8 @@ export default function App() {
           return {
             ...conv,
             lastMessage: text,
-            lastMessageSubject: trimmedSubject,
+            // Thread subject is locked after creation and cannot be changed on replies
+            lastMessageSubject: conv.lastMessageSubject || trimmedSubject,
             lastMessageTime: 'Just now',
             unreadCount: 0,
             messages: [...conv.messages, newMsg],
@@ -500,6 +543,7 @@ export default function App() {
       const newConv: Conversation = {
         id: conversationId || `conv_${Date.now()}`,
         participant: recipientUser,
+        participants: [recipientUser],
         lastMessage: text,
         lastMessageSubject: trimmedSubject,
         lastMessageTime: 'Just now',
@@ -510,6 +554,78 @@ export default function App() {
     } else {
       updated = conversations;
     }
+    setConversations(updated);
+    saveStoredConversations(updated);
+  };
+
+  const handleCreateMailThread = (
+    recipients: User[],
+    subject: string,
+    text: string,
+    groupTitle?: string
+  ): string => {
+    const id = `conv_${Date.now()}`;
+    const trimmedSubject = subject.trim();
+    const trimmedText = text.trim();
+    const isGroup = recipients.length > 1;
+    const computedTitle = isGroup
+      ? groupTitle?.trim() || recipients.map((r) => r.name.split(' ')[0]).join(', ')
+      : undefined;
+
+    const newMsg: Message = {
+      id: `msg_${Date.now()}`,
+      senderId: currentUser.id,
+      receiverId: recipients.map((r) => r.id).join(','),
+      text: trimmedText,
+      timestamp: 'Just now',
+      isRead: true,
+    };
+
+    const newConv: Conversation = {
+      id,
+      participant: recipients[0],
+      participants: recipients,
+      isGroup,
+      groupTitle: computedTitle,
+      lastMessage: trimmedText,
+      lastMessageSubject: trimmedSubject,
+      lastMessageTime: 'Just now',
+      unreadCount: 0,
+      messages: [newMsg],
+    };
+
+    const updated = [newConv, ...conversations];
+    setConversations(updated);
+    saveStoredConversations(updated);
+    showToast(
+      isGroup
+        ? `Group mail sent to ${recipients.length} people`
+        : `Mail sent to ${recipients[0].name}`
+    );
+    return id;
+  };
+
+  const handleMarkConversationRead = (conversationId: string) => {
+    const updated = conversations.map((conv) => {
+      if (conv.id === conversationId) {
+        return {
+          ...conv,
+          unreadCount: 0,
+          messages: conv.messages.map((m) => ({ ...m, isRead: true })),
+        };
+      }
+      return conv;
+    });
+    setConversations(updated);
+    saveStoredConversations(updated);
+  };
+
+  const handleMarkAllMessagesRead = () => {
+    const updated = conversations.map((conv) => ({
+      ...conv,
+      unreadCount: 0,
+      messages: conv.messages.map((m) => ({ ...m, isRead: true })),
+    }));
     setConversations(updated);
     saveStoredConversations(updated);
   };
@@ -578,6 +694,9 @@ export default function App() {
     if (view !== 'jobs') {
       setInitialJobIdForJobsView(undefined);
     }
+    if (view !== 'messages') {
+      setActiveConversationIdForMessagesView(undefined);
+    }
     if (view !== 'company-admin' && view !== 'create-startup') {
       setActiveCompanyProject(null);
     }
@@ -600,7 +719,119 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleHashtagClick = (tag: string) => {
+    const clean = tag.replace(/^#/, '').trim();
+    if (!clean) return;
+    setIsCreateModalOpen(false);
+    setIsCreateStartupModalOpen(false);
+    setIsHeaderEditProfileOpen(false);
+    setSharingPost(null);
+    if (currentView !== 'hashtag') {
+      setPreviousView(currentView);
+    }
+    setActiveHashtag(clean);
+    setCurrentView('hashtag');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleToggleFollowHashtag = (tag: string) => {
+    const clean = tag.replace(/^#/, '').trim();
+    const exists = followedHashtags.some((t) => t.toLowerCase() === clean.toLowerCase());
+    const updated = exists
+      ? followedHashtags.filter((t) => t.toLowerCase() !== clean.toLowerCase())
+      : [...followedHashtags, clean];
+    setFollowedHashtags(updated);
+    try {
+      localStorage.setItem('pitchers_followed_hashtags', JSON.stringify(updated));
+    } catch {}
+    showToast(exists ? `Unfollowed #${clean}` : `Following #${clean}`);
+  };
+
+  // Groups Actions
+  const handleCreateGroup = (newGroup: GroupItem) => {
+    const updated = [newGroup, ...groups];
+    setGroups(updated);
+    saveStoredGroups(updated);
+  };
+
+  const handleToggleJoinGroup = (groupId: string) => {
+    let targetName = '';
+    let joinedNow = false;
+    const updated = groups.map((g) => {
+      if (g.id !== groupId) return g;
+      targetName = g.name;
+      joinedNow = !g.isJoined;
+      const members = joinedNow
+        ? g.members.some((m) => m.id === currentUser.id)
+          ? g.members
+          : [currentUser, ...g.members]
+        : g.members.filter((m) => m.id !== currentUser.id);
+      return {
+        ...g,
+        isJoined: joinedNow,
+        members,
+        membersCount: joinedNow ? g.membersCount + 1 : Math.max(0, g.membersCount - 1),
+        unreadCount: joinedNow ? g.unreadCount : 0,
+      };
+    });
+    setGroups(updated);
+    saveStoredGroups(updated);
+    showToast(joinedNow ? `Joined ${targetName}` : `Left ${targetName}`);
+  };
+
+  const handleAddGroupPost = (groupId: string, content: string) => {
+    const newPost: GroupPost = {
+      id: `gp_${Date.now()}`,
+      author: currentUser,
+      content,
+      createdAt: 'Just now',
+      likesCount: 0,
+      isLiked: false,
+      commentsCount: 0,
+    };
+    const updated = groups.map((g) =>
+      g.id === groupId
+        ? { ...g, lastActivity: 'Just now', posts: [newPost, ...g.posts] }
+        : g
+    );
+    setGroups(updated);
+    saveStoredGroups(updated);
+    showToast('Posted to group');
+  };
+
+  const handleToggleLikeGroupPost = (groupId: string, postId: string) => {
+    const updated = groups.map((g) => {
+      if (g.id !== groupId) return g;
+      return {
+        ...g,
+        posts: g.posts.map((p) => {
+          if (p.id !== postId) return p;
+          const nextLiked = !p.isLiked;
+          return {
+            ...p,
+            isLiked: nextLiked,
+            likesCount: nextLiked ? p.likesCount + 1 : Math.max(0, p.likesCount - 1),
+          };
+        }),
+      };
+    });
+    setGroups(updated);
+    saveStoredGroups(updated);
+  };
+
+  const handleDeleteGroupPost = (groupId: string, postId: string) => {
+    const updated = groups.map((g) =>
+      g.id === groupId
+        ? { ...g, posts: g.posts.filter((p) => p.id !== postId) }
+        : g
+    );
+    setGroups(updated);
+    saveStoredGroups(updated);
+    showToast('Group post deleted');
+  };
+
   const unreadMessagesCount = conversations.reduce((acc, c) => acc + c.unreadCount, 0);
+  const joinedGroupsCount = groups.filter((g) => g.isJoined).length;
 
   const bookmarkedPosts = posts.filter((p) => p.isBookmarked);
   const bookmarkedJobs = jobs.filter((j) => j.isSaved);
@@ -612,6 +843,7 @@ export default function App() {
     articles: articles.length,
     jobs: jobs.length,
     messages: unreadMessagesCount,
+    groups: joinedGroupsCount,
     search: 8,
     network: 2,
     events: events.length,
@@ -636,6 +868,13 @@ export default function App() {
           const updated = notifications.map((n) => ({ ...n, isRead: true }));
           setNotifications(updated);
           saveStoredNotifications(updated);
+        }}
+        conversations={conversations}
+        onMarkConversationRead={handleMarkConversationRead}
+        onMarkAllMessagesRead={handleMarkAllMessagesRead}
+        onSelectConversation={(conversationId) => {
+          setActiveConversationIdForMessagesView(conversationId);
+          handleSelectView('messages');
         }}
         onSelectView={handleSelectView}
         isDark={isDark}
@@ -721,6 +960,17 @@ export default function App() {
             onAddPost={handleAddPostFromCompany}
             onAddJob={handleAddJobFromCompany}
             activeCompanyProject={activeCompanyProject}
+            allProjects={projects}
+            onToggleFollowProject={handleToggleFollowProject}
+            posts={posts}
+            onLikePost={handleLikePost}
+            onBookmarkPost={handleBookmarkPost}
+            onRepost={handleRepost}
+            onAddComment={handleAddComment}
+            onSharePost={setSharingPost}
+            onDeletePost={handleDeletePost}
+            onAuthorClick={handleUserClick}
+            onHashtagClick={handleHashtagClick}
           />
         </main>
       ) : (
@@ -791,6 +1041,7 @@ export default function App() {
                     onShare={setSharingPost}
                     onDelete={handleDeletePost}
                     onAuthorClick={handleUserClick}
+                    onHashtagClick={handleHashtagClick}
                     onToast={showToast}
                     availableUsers={Object.values(MOCK_USERS)}
                   />
@@ -823,6 +1074,7 @@ export default function App() {
               onSaveJob={handleSaveJob}
               onToast={showToast}
               initialJobId={initialJobIdForJobsView}
+              onActiveJobChange={setInitialJobIdForJobsView}
             />
           )}
 
@@ -831,9 +1083,12 @@ export default function App() {
               conversations={conversations}
               currentUser={currentUser}
               onSendMessage={handleSendMessage}
+              onCreateMailThread={handleCreateMailThread}
               contacts={Object.values(MOCK_USERS)}
               onUserClick={handleUserClick}
               onToast={showToast}
+              initialConversationId={activeConversationIdForMessagesView}
+              onMarkConversationRead={handleMarkConversationRead}
             />
           )}
 
@@ -932,9 +1187,51 @@ export default function App() {
               onSharePost={setSharingPost}
               onDeletePost={handleDeletePost}
               onUserClick={handleUserClick}
+              onHashtagClick={handleHashtagClick}
               onNavigateToMessages={(targetUser) => {
                 handleSelectView('messages');
               }}
+              onToast={showToast}
+            />
+          )}
+
+          {currentView === 'hashtag' && (
+            <HashtagView
+              tag={activeHashtag}
+              posts={posts}
+              currentUser={currentUser}
+              availableUsers={Object.values(MOCK_USERS)}
+              followedTags={followedHashtags}
+              onToggleFollowTag={handleToggleFollowHashtag}
+              onSelectTag={handleHashtagClick}
+              onBack={() => handleSelectView(previousView === 'hashtag' ? 'home' : (previousView || 'home'))}
+              onLike={handleLikePost}
+              onBookmark={handleBookmarkPost}
+              onRepost={handleRepost}
+              onAddComment={handleAddComment}
+              onShare={setSharingPost}
+              onDelete={handleDeletePost}
+              onAuthorClick={handleUserClick}
+              onCreatePostWithTag={(tag) => {
+                setCreateInitialMode('photo');
+                setCreateInitialText(`\n\n#${tag} `);
+                setIsCreateModalOpen(true);
+              }}
+              onToast={showToast}
+            />
+          )}
+
+          {currentView === 'groups' && (
+            <GroupsView
+              groups={groups}
+              currentUser={currentUser}
+              availableUsers={Object.values(MOCK_USERS)}
+              onCreateGroup={handleCreateGroup}
+              onToggleJoinGroup={handleToggleJoinGroup}
+              onAddGroupPost={handleAddGroupPost}
+              onToggleLikeGroupPost={handleToggleLikeGroupPost}
+              onDeleteGroupPost={handleDeleteGroupPost}
+              onUserClick={handleUserClick}
               onToast={showToast}
             />
           )}
@@ -958,6 +1255,41 @@ export default function App() {
                 onAuthorClick={handleUserClick}
                 onToast={showToast}
               />
+            </aside>
+          ) : currentView === 'jobs' ? (
+            <aside className="w-[300px] shrink-0 hidden lg:flex flex-col gap-4 sticky top-14 pt-4 sm:pt-6 h-[calc(100vh-3.5rem)] overflow-y-auto no-scrollbar self-start pb-8">
+              {/* 1. Startups */}
+              <StartupsSidebarWidget
+                startups={projects}
+                onToggleFollow={handleToggleFollowProject}
+                onSelectStartup={(startup) => {
+                  setActiveCompanyProject(startup);
+                  handleSelectView('company-admin');
+                }}
+                onSeeAll={() => {
+                  setSearchQuery('');
+                  setSearchFilter('projects');
+                  handleSelectView('search');
+                }}
+              />
+
+              {/* 2. Similar jobs */}
+              <SimilarJobsWidget
+                jobs={jobs}
+                activeJobId={initialJobIdForJobsView}
+                onSelectJob={(jobId) => {
+                  setInitialJobIdForJobsView(jobId);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                onToggleSaveJob={handleSaveJob}
+                onSeeAll={() => {
+                  setInitialJobIdForJobsView(undefined);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              />
+
+              {/* 3. Chess Game Promotional Widget */}
+              <PromotionalWidget onToast={showToast} />
             </aside>
           ) : (
             <aside className="w-[300px] shrink-0 hidden lg:flex flex-col gap-4 sticky top-14 pt-4 sm:pt-6 h-[calc(100vh-3.5rem)] overflow-y-auto no-scrollbar self-start pb-8">
@@ -1006,10 +1338,14 @@ export default function App() {
       {/* Create Post Modal */}
       <CreatePostModal
         isOpen={isCreateModalOpen}
-        onClose={() => setIsCreateModalOpen(false)}
+        onClose={() => {
+          setIsCreateModalOpen(false);
+          setCreateInitialText(undefined);
+        }}
         currentUser={currentUser}
         onPublish={handlePublishPost}
         initialMode={createInitialMode}
+        initialText={createInitialText}
       />
 
       {/* Share Post Modal */}
