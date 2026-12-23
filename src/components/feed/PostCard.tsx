@@ -481,6 +481,17 @@ export const PostCard: React.FC<PostCardProps> = ({
   return (
     <article id={`post-${post.id}`} className="bg-white dark:bg-[#16171B] border border-gray-200/90 dark:border-neutral-800 rounded-2xl p-4 sm:p-5 shadow-2xs transition-colors">
       
+      {/* Repost Indicator Header */}
+      {post.repostedPost && (
+        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 mb-2.5 pb-2 border-b border-slate-100 dark:border-neutral-800/80">
+          <Repeat2 className="w-3.5 h-3.5" />
+          <span>
+            {post.author.id === currentUser.id ? 'You' : post.author.name}{' '}
+            {post.repostType === 'quote' ? 'reposted with thoughts' : 'reposted'}
+          </span>
+        </div>
+      )}
+
       {/* Top Author Row */}
       <div className="flex items-start justify-between gap-3 mb-3">
         <button
@@ -868,6 +879,110 @@ export const PostCard: React.FC<PostCardProps> = ({
                 <Heart className="w-16 h-16 fill-rose-500 text-rose-500 drop-shadow-[0_4px_12px_rgba(244,63,94,0.6)]" />
               </div>
             </div>
+          )}
+        </div>
+      )}
+
+      {/* Embedded Original Post (for Reposts / Quote Reposts) */}
+      {post.repostedPost && (
+        <div className="mb-4 rounded-2xl border border-slate-200/90 dark:border-neutral-700/80 bg-neutral-50/60 dark:bg-neutral-900/50 p-4 space-y-2.5">
+          <button
+            type="button"
+            onClick={() => onAuthorClick?.(post.repostedPost!.author)}
+            className="flex items-center gap-2.5 text-left group focus:outline-none cursor-pointer w-full"
+          >
+            <Avatar
+              src={post.repostedPost.author.avatar}
+              name={post.repostedPost.author.name}
+              size="sm"
+              className="w-8 h-8 rounded-full object-cover shrink-0"
+            />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="font-bold text-xs sm:text-[13px] text-neutral-900 dark:text-white group-hover:underline truncate">
+                  {post.repostedPost.author.name}
+                </span>
+                {post.repostedPost.author.isVerified && (
+                  <span className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-neutral-950 dark:bg-white text-white dark:text-neutral-950 shrink-0">
+                    <Check className="w-2 h-2 stroke-[3]" />
+                  </span>
+                )}
+                <span className="text-[11px] text-neutral-400">·</span>
+                <span className="text-[11px] text-neutral-400 tabular-nums">
+                  {post.repostedPost.createdAt}
+                </span>
+              </div>
+              {post.repostedPost.author.role && (
+                <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
+                  {post.repostedPost.author.role}
+                </p>
+              )}
+            </div>
+          </button>
+
+          {post.repostedPost.title && (
+            <h4 className="font-bold text-sm sm:text-[15px] text-neutral-900 dark:text-white leading-snug">
+              {post.repostedPost.title}
+            </h4>
+          )}
+
+          {post.repostedPost.categoryTag && (
+            <span className="inline-block px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-800 dark:text-amber-300 text-[10px] font-semibold">
+              {post.repostedPost.categoryTag}
+            </span>
+          )}
+
+          <p className="text-xs sm:text-[13px] text-neutral-700 dark:text-neutral-300 leading-relaxed whitespace-pre-line">
+            {post.repostedPost.content}
+          </p>
+
+          {post.repostedPost.jobData && (
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 text-xs font-semibold text-neutral-800 dark:text-neutral-200">
+              <Briefcase className="w-3.5 h-3.5 text-[#D99B00] dark:text-[#FFC928]" />
+              <span>{post.repostedPost.jobData.title} · {post.repostedPost.jobData.company}</span>
+            </div>
+          )}
+
+          {post.repostedPost.eventData && (
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 text-xs font-semibold text-neutral-800 dark:text-neutral-200">
+              <Calendar className="w-3.5 h-3.5 text-[#D99B00] dark:text-[#FFC928]" />
+              <span>{post.repostedPost.eventData.date} · {post.repostedPost.eventData.location}</span>
+            </div>
+          )}
+
+          {post.repostedPost.codeData && (
+            <div className="rounded-xl overflow-hidden border border-slate-200 dark:border-neutral-800 bg-[#0C1017]">
+              <div className="px-3 py-1.5 bg-[#161B22] border-b border-neutral-800 flex items-center gap-1.5 text-[11px] font-mono text-neutral-300">
+                <Code2 className="w-3.5 h-3.5 text-emerald-400" />
+                <span>{post.repostedPost.codeData.filename || post.repostedPost.codeData.language}</span>
+              </div>
+              <pre className="p-3 font-mono text-[11px] overflow-x-auto text-emerald-300 leading-relaxed max-h-40">
+                <code>{post.repostedPost.codeData.code}</code>
+              </pre>
+            </div>
+          )}
+
+          {post.repostedPost.mediaUrl && (
+            post.repostedPost.mediaType === 'video' ||
+            post.repostedPost.mediaUrl.match(/\.(mp4|webm|mov|ogg)($|\?)/i) ? (
+              <video
+                src={post.repostedPost.mediaUrl}
+                controls
+                playsInline
+                preload="metadata"
+                className="w-full max-h-80 bg-black rounded-xl object-contain"
+              />
+            ) : (
+              <div className="rounded-xl overflow-hidden border border-slate-200/80 dark:border-neutral-800">
+                <img
+                  src={post.repostedPost.mediaUrl}
+                  alt="Reposted media"
+                  referrerPolicy="no-referrer"
+                  loading="lazy"
+                  className="w-full max-h-80 object-cover"
+                />
+              </div>
+            )
           )}
         </div>
       )}

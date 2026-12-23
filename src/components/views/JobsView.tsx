@@ -9,6 +9,7 @@ interface JobsViewProps {
   jobs: Job[];
   onApply: (jobId: string, note?: string) => void;
   onSaveJob: (jobId: string) => void;
+  onReshareJob?: (job: Job, comment: string) => void;
   onToast?: (msg: string) => void;
   initialJobId?: string;
   onActiveJobChange?: (jobId: string | undefined) => void;
@@ -18,6 +19,7 @@ export const JobsView: React.FC<JobsViewProps> = ({
   jobs, 
   onApply, 
   onSaveJob, 
+  onReshareJob,
   onToast,
   initialJobId,
   onActiveJobChange,
@@ -107,6 +109,7 @@ export const JobsView: React.FC<JobsViewProps> = ({
         onOpenApply={(job) => {
           setApplyingJob(job);
         }}
+        onReshareJob={onReshareJob}
         onToast={onToast}
       />
     );

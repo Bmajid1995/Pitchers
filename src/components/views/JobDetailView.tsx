@@ -28,6 +28,7 @@ interface JobDetailViewProps {
   onApply: (jobId: string, note?: string) => void;
   onSaveJob: (jobId: string) => void;
   onOpenApply: (job: Job) => void;
+  onReshareJob?: (job: Job, comment: string) => void;
   onToast?: (msg: string) => void;
 }
 
@@ -37,6 +38,7 @@ export const JobDetailView: React.FC<JobDetailViewProps> = ({
   onApply,
   onSaveJob,
   onOpenApply,
+  onReshareJob,
   onToast,
 }) => {
   const [showInlineApply, setShowInlineApply] = useState(false);
@@ -425,6 +427,7 @@ export const JobDetailView: React.FC<JobDetailViewProps> = ({
         job={job}
         isOpen={isShareModalOpen}
         onClose={() => setIsShareModalOpen(false)}
+        onReshareJob={onReshareJob}
         onToast={onToast}
       />
 

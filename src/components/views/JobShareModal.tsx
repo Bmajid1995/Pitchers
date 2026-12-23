@@ -6,6 +6,7 @@ import {
   FileText,
   Mail,
   MapPin,
+  Repeat2,
   Search,
   Send,
   Share2,
@@ -21,6 +22,7 @@ interface JobShareModalProps {
   job: Job | null;
   isOpen: boolean;
   onClose: () => void;
+  onReshareJob?: (job: Job, comment: string) => void;
   onToast?: (msg: string) => void;
 }
 
@@ -28,12 +30,14 @@ export const JobShareModal: React.FC<JobShareModalProps> = ({
   job,
   isOpen,
   onClose,
+  onReshareJob,
   onToast,
 }) => {
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedSummary, setCopiedSummary] = useState(false);
   const [contactSearch, setContactSearch] = useState('');
   const [referralNote, setReferralNote] = useState('');
+  const [reshareComment, setReshareComment] = useState('');
   const [sentToIds, setSentToIds] = useState<Record<string, boolean>>({});
 
   // Close on Escape
@@ -59,6 +63,7 @@ export const JobShareModal: React.FC<JobShareModalProps> = ({
       setCopiedSummary(false);
       setContactSearch('');
       setReferralNote('');
+      setReshareComment('');
       setSentToIds({});
     }
     return () => {
@@ -83,7 +88,10 @@ export const JobShareModal: React.FC<JobShareModalProps> = ({
 
   const shareUrl = `${window.location.origin}/#job-${job.id}`;
   const shareTitle = `${job.title} at ${job.company}`;
-  const shareText = `Check out this ${job.type} role: ${job.title} at ${job.company} (${job.location} · ${job.salary}) on Pitchers.`;
+  const baseShareText = `Check out this ${job.type} role: ${job.title} at ${job.company} (${job.location} · ${job.salary}) on Pitchers.`;
+  const shareText = reshareComment.trim()
+    ? `${reshareComment.trim()}\n\n${baseShareText}`
+    : baseShareText;
 
   const encodedUrl = encodeURIComponent(shareUrl);
   const encodedText = encodeURIComponent(shareText);
@@ -171,6 +179,7 @@ export const JobShareModal: React.FC<JobShareModalProps> = ({
 
   const handleCopySummary = () => {
     const summaryText = [
+      ...(reshareComment.trim() ? [reshareComment.trim(), ''] : []),
       `${job.title} — ${job.company} (${job.type})`,
       `Location: ${job.location}`,
       `Compensation: ${job.salary}`,
@@ -181,6 +190,21 @@ export const JobShareModal: React.FC<JobShareModalProps> = ({
     setCopiedSummary(true);
     onToast?.('Formatted job brief copied to clipboard!');
     setTimeout(() => setCopiedSummary(false), 2200);
+  };
+
+  const handleReshareToFeed = () => {
+    const note = reshareComment.trim();
+    if (onReshareJob) {
+      onReshareJob(job, note);
+    } else {
+      onToast?.(
+        note
+          ? `Reshared "${job.title}" with your comment`
+          : `Reshared "${job.title}" to your Pitchers feed`
+      );
+    }
+    setReshareComment('');
+    onClose();
   };
 
   const handleSendToContact = (contact: User) => {
@@ -279,6 +303,53 @@ export const JobShareModal: React.FC<JobShareModalProps> = ({
                 {job.salary}
               </span>
             </div>
+          </div>
+        </div>
+
+        {/* Reshare to Pitchers Feed with Comment */}
+        <div className="space-y-2.5 p-3.5 rounded-2xl bg-neutral-50/70 dark:bg-neutral-900/40 border border-slate-200/80 dark:border-neutral-800">
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor="job-reshare-comment"
+              className="text-xs font-bold text-neutral-800 dark:text-neutral-200 flex items-center gap-1.5"
+            >
+              <Repeat2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span>Reshare to Pitchers Feed</span>
+            </label>
+            <span className="text-[11px] text-neutral-400 tabular-nums">
+              {reshareComment.length}/600
+            </span>
+          </div>
+
+          <textarea
+            id="job-reshare-comment"
+            rows={2}
+            maxLength={600}
+            value={reshareComment}
+            onChange={(e) => setReshareComment(e.target.value)}
+            onKeyDown={(e) => {
+              if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                handleReshareToFeed();
+              }
+            }}
+            placeholder="Add a comment about this job post before resharing..."
+            className="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-[#12161D] border border-slate-200 dark:border-neutral-700 text-xs text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-[#FFC928]/40 focus:border-[#FFC928] resize-none leading-relaxed"
+          />
+
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10.5px] text-neutral-400">
+              {reshareComment.trim()
+                ? 'Comment will also be included in external shares'
+                : 'Optional · press Ctrl + Enter to reshare'}
+            </span>
+            <button
+              type="button"
+              onClick={handleReshareToFeed}
+              className="px-4 py-1.5 rounded-xl bg-[#FFC928] hover:bg-[#F0BC1F] text-neutral-950 font-bold text-xs shadow-xs transition-all active:scale-95 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Repeat2 className="w-3.5 h-3.5 stroke-[2.5]" />
+              <span>{reshareComment.trim() ? 'Reshare with Comment' : 'Reshare Job'}</span>
+            </button>
           </div>
         </div>
 

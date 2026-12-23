@@ -23,6 +23,11 @@ interface ShareModalProps {
   onShareToMessages?: (post: Post) => void;
   onRepost?: (postId: string) => void;
   onToast?: (msg: string) => void;
+  modalTitle?: string;
+  modalSubtitle?: string;
+  customUrl?: string;
+  linkLabel?: string;
+  repostLabel?: string;
 }
 
 export const ShareModal: React.FC<ShareModalProps> = ({
@@ -32,6 +37,11 @@ export const ShareModal: React.FC<ShareModalProps> = ({
   onShareToMessages,
   onRepost,
   onToast,
+  modalTitle = 'Share this Pitch',
+  modalSubtitle = 'Share across social media or copy the direct link',
+  customUrl,
+  linkLabel = 'Direct Post Link',
+  repostLabel = 'Repost Pitch',
 }) => {
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedEmbed, setCopiedEmbed] = useState(false);
@@ -66,10 +76,14 @@ export const ShareModal: React.FC<ShareModalProps> = ({
 
   if (!isOpen || !post) return null;
 
-  const shareUrl = `${window.location.origin}/#post-${post.id}`;
-  const shareTitle = `Pitch by ${post.author.name} on Pitchers`;
+  const shareUrl = customUrl || `${window.location.origin}/#post-${post.id}`;
+  const shareTitle = post.title
+    ? `${post.title} on Pitchers`
+    : `Pitch by ${post.author.name} on Pitchers`;
   const shareSummary = post.content.length > 120 ? `${post.content.slice(0, 115)}...` : post.content;
-  const fullShareText = `"${shareSummary}" — @${post.author.handle} on Pitchers`;
+  const fullShareText = post.title
+    ? `${post.title} — "${shareSummary}" on Pitchers`
+    : `"${shareSummary}" — @${post.author.handle} on Pitchers`;
 
   const encodedUrl = encodeURIComponent(shareUrl);
   const encodedText = encodeURIComponent(fullShareText);
@@ -254,9 +268,9 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             </div>
             <div>
               <h3 className="text-base font-bold text-neutral-900 dark:text-white leading-tight">
-                Share this Pitch
+                {modalTitle}
               </h3>
-              <p className="text-[11px] text-neutral-400">Share across social media or copy the direct link</p>
+              <p className="text-[11px] text-neutral-400">{modalSubtitle}</p>
             </div>
           </div>
           <button
@@ -280,6 +294,11 @@ export const ShareModal: React.FC<ShareModalProps> = ({
               <span className="text-neutral-400 ml-1">@{post.author.handle}</span>
             </div>
           </div>
+          {post.title && (
+            <p className="font-bold text-neutral-900 dark:text-white text-[13px] leading-snug">
+              {post.title}
+            </p>
+          )}
           <p className="text-neutral-700 dark:text-neutral-300 line-clamp-2 leading-relaxed text-[12px]">
             {post.content}
           </p>
@@ -314,7 +333,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
         {/* Copy Link Input Bar */}
         <div className="space-y-1.5 pt-1">
           <label className="text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-            Direct Post Link
+            {linkLabel}
           </label>
           <div className="flex items-center gap-2">
             <input
@@ -364,7 +383,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                 className="flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-slate-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-800/60 text-xs font-semibold text-neutral-700 dark:text-neutral-300 transition-colors cursor-pointer"
               >
                 <Repeat2 className="w-3.5 h-3.5 text-emerald-500" />
-                <span>Repost Pitch</span>
+                <span>{repostLabel}</span>
               </button>
             )}
 

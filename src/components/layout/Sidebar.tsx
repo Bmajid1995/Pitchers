@@ -54,7 +54,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'network' as ViewType, label: 'Network', icon: Users, badge: badges?.network ?? 2 },
     { id: 'events' as ViewType, label: 'Events', icon: Calendar, badge: badges?.events ?? 3 },
     { id: 'messages' as ViewType, label: 'Messages', icon: Mail, badge: badges?.messages ?? unreadMessagesCount ?? 3 },
-    { id: 'groups' as ViewType, label: 'Group', icon: UsersRound, badge: badges?.groups },
+    { id: 'groups' as ViewType, label: 'Groups', icon: UsersRound, badge: badges?.groups },
   ];
 
   return (

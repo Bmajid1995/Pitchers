@@ -23,6 +23,7 @@ import {
   Star
 } from 'lucide-react';
 import { User, Post, Article, ExperienceItem, EducationItem, SkillItem, Project } from '../../types';
+import { MOCK_USERS } from '../../data/mockData';
 import { Avatar } from '../common/Avatar';
 import { Badge } from '../common/Badge';
 import { PostCard } from '../feed/PostCard';
@@ -52,6 +53,7 @@ interface ProfileViewProps {
   onDeletePost?: (postId: string) => void;
   onUserClick?: (user: User) => void;
   onHashtagClick?: (tag: string) => void;
+  onSelectArticle?: (article: Article) => void;
   onNavigateToMessages?: (targetUser: User) => void;
   onToast?: (msg: string) => void;
   onOpenCompanyAdmin?: (project: Project) => void;
@@ -74,6 +76,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   onDeletePost,
   onUserClick,
   onHashtagClick,
+  onSelectArticle,
   onNavigateToMessages,
   onToast,
 }) => {
@@ -111,23 +114,18 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     (p) => p.creator?.id === user.id || (Boolean(user.handle) && p.creator?.handle === user.handle)
   );
 
-  // Dynamic Profile Strength Calculation
-  const hasBasic = Boolean(user.name && user.location);
-  const hasPhoto = Boolean(user.avatar);
-  const hasExp = Boolean(user.experiences && user.experiences.length > 0);
-  const hasSkills = Boolean(user.skills && user.skills.length > 0);
-  const hasEdu = Boolean(user.education && user.education.length > 0);
-  const hasBio = Boolean(user.about || user.bio);
+  const [connectedViewedIds, setConnectedViewedIds] = useState<Record<string, boolean>>({});
 
-  const checklistItems = [
-    { label: 'Basic Information', done: hasBasic, weight: 20 },
-    { label: 'Profile Photo', done: hasPhoto, weight: 20 },
-    { label: 'Experience', done: hasExp, weight: 20 },
-    { label: 'Skills & Endorsements', done: hasSkills, weight: 20 },
-    { label: 'Education', done: hasEdu, weight: 20 },
-  ];
+  // Profiles shown in the "People also viewed" right sidebar
+  const peopleAlsoViewed = Object.values(MOCK_USERS)
+    .filter((u) => u.id !== user.id && u.id !== currentUser.id)
+    .slice(0, 5);
 
-  const calculatedStrength = checklistItems.reduce((acc, item) => acc + (item.done ? item.weight : 0), 0);
+  const handleToggleConnectViewed = (person: User) => {
+    const next = !connectedViewedIds[person.id];
+    setConnectedViewedIds((prev) => ({ ...prev, [person.id]: next }));
+    onToast?.(next ? `Connection request sent to ${person.name}` : `Removed request for ${person.name}`);
+  };
 
   // Handlers for Experiences
   const handleSaveExperience = (exp: ExperienceItem) => {
@@ -265,11 +263,11 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         {/* Profile Card Body */}
         <div className="px-6 pb-6 pt-0 relative">
           
-          {/* Overlapping Avatar Row with Top Right Actions */}
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 -mt-16 sm:-mt-20 mb-4">
+          {/* Overlapping Avatar Row with Right Actions Safely Below Banner */}
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-4">
             
             {/* Avatar & Target / Edit Badge */}
-            <div className="relative inline-block self-start sm:self-auto">
+            <div className="relative inline-block self-start sm:self-auto -mt-16 sm:-mt-20 shrink-0">
               <div 
                 onClick={isOwner ? () => setIsPhotoModalOpen(true) : undefined}
                 className={`p-1 rounded-full bg-white dark:bg-[#12161D] shadow-md ring-4 ring-white dark:ring-[#12161D] transition-transform ${
@@ -300,8 +298,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               )}
             </div>
 
-            {/* Right Action Buttons */}
-            <div className="flex flex-col items-start sm:items-end gap-2.5">
+            {/* Right Action Buttons (positioned cleanly below banner) */}
+            <div className="flex flex-col items-start sm:items-end gap-2.5 sm:pt-4">
               
               {/* Top Row: Edit Profile or Connect + More */}
               <div className="flex items-center gap-2">
@@ -484,12 +482,12 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           3. TAB CONTENT
           ========================================================== */}
 
-      {/* TAB 1: OVERVIEW (Screenshot matched 2-column layout) */}
+      {/* TAB 1: OVERVIEW (Main column + People also viewed sidebar) */}
       {activeTab === 'overview' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           
-          {/* LEFT COLUMN: About, Experience, Skills (7 of 12 cols) */}
-          <div className="lg:col-span-7 space-y-5">
+          {/* MAIN COLUMN: About, Experience, Skills, Education, Contact (8 of 12 cols) */}
+          <div className="lg:col-span-8 space-y-5">
             
             {/* ABOUT CARD */}
             <div className="bg-white dark:bg-[#12161D] border border-slate-200/90 dark:border-neutral-800 rounded-2xl p-5 shadow-xs space-y-3">
@@ -639,132 +637,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               )}
             </div>
 
-          </div>
-
-          {/* RIGHT COLUMN: Profile Strength, Contact, Education (5 of 12 cols) */}
-          <div className="lg:col-span-5 space-y-5">
-            
-            {/* PROFILE STRENGTH WIDGET */}
-            <div className="bg-white dark:bg-[#12161D] border border-slate-200/90 dark:border-neutral-800 rounded-2xl p-5 shadow-xs space-y-4">
-              <h3 className="text-sm font-bold text-neutral-900 dark:text-white">
-                Profile Strength
-              </h3>
-
-              {/* Big Percentage Number */}
-              <div className="text-center py-2">
-                <span className="text-4xl font-extrabold text-[#D99B00] dark:text-[#FFC928] tabular-nums tracking-tight">
-                  {calculatedStrength}%
-                </span>
-                
-                {/* Progress bar track */}
-                <div className="w-full h-2.5 bg-neutral-100 dark:bg-neutral-800 rounded-full overflow-hidden mt-3">
-                  <div
-                    className="h-full bg-gradient-to-r from-emerald-500 via-[#FFC928] to-[#FFC928] rounded-full transition-all duration-500"
-                    style={{ width: `${calculatedStrength}%` }}
-                  />
-                </div>
-              </div>
-
-              {/* Checklist items */}
-              <div className="space-y-2 pt-2 text-xs">
-                {checklistItems.map((item) => (
-                  <div key={item.label} className="flex items-center gap-2.5">
-                    <div className={`p-0.5 rounded-full ${item.done ? 'bg-emerald-500 text-white' : 'bg-neutral-200 text-neutral-400 dark:bg-neutral-700'}`}>
-                      <Check className="w-3 h-3 stroke-[3]" />
-                    </div>
-                    <span className={item.done ? 'text-neutral-800 dark:text-neutral-200 font-medium' : 'text-neutral-400'}>
-                      {item.label}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* CONTACT CARD */}
-            <div className="bg-white dark:bg-[#12161D] border border-slate-200/90 dark:border-neutral-800 rounded-2xl p-5 shadow-xs space-y-4">
-              <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-neutral-800/80">
-                <h3 className="text-sm font-bold text-neutral-900 dark:text-white">
-                  Contact
-                </h3>
-                {isOwner && (
-                  <button
-                    onClick={() => setIsEditProfileOpen(true)}
-                    className="flex items-center gap-1 text-xs font-semibold text-neutral-700 dark:text-neutral-300 hover:text-neutral-950 dark:hover:text-white p-1 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
-                  >
-                    <Edit className="w-3.5 h-3.5" />
-                    <span>Edit in Settings</span>
-                  </button>
-                )}
-              </div>
-
-              {/* Contact methods with soft yellow icon squares */}
-              <div className="space-y-2.5">
-                {/* Email */}
-                <div className="flex items-center gap-3 p-2.5 rounded-xl bg-neutral-50/80 dark:bg-neutral-800/40 border border-slate-100 dark:border-neutral-800/60 hover:bg-neutral-100/70 dark:hover:bg-neutral-800/70 transition-colors">
-                  <div className="w-10 h-10 rounded-xl bg-[#FFF6D6] dark:bg-amber-950/40 text-[#D99B00] dark:text-[#FFC928] flex items-center justify-center shrink-0">
-                    <Mail className="w-4 h-4" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <span className="block text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-                      EMAIL
-                    </span>
-                    <a
-                      href={`mailto:${user.email || 'nauman.za01@gmail.com'}`}
-                      className="text-xs font-semibold text-neutral-900 dark:text-white truncate block hover:underline"
-                    >
-                      {user.email || 'nauman.za01@gmail.com'}
-                    </a>
-                  </div>
-                </div>
-
-                {/* Phone */}
-                <div className="flex items-center gap-3 p-2.5 rounded-xl bg-neutral-50/80 dark:bg-neutral-800/40 border border-slate-100 dark:border-neutral-800/60 hover:bg-neutral-100/70 dark:hover:bg-neutral-800/70 transition-colors">
-                  <div className="w-10 h-10 rounded-xl bg-[#FFF6D6] dark:bg-amber-950/40 text-[#D99B00] dark:text-[#FFC928] flex items-center justify-center shrink-0">
-                    <Phone className="w-4 h-4" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <span className="block text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-                      PHONE
-                    </span>
-                    <span className="text-xs font-semibold text-neutral-900 dark:text-white truncate block">
-                      {user.phone && user.phone !== '—' ? user.phone : '—'}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Website */}
-                <div className="flex items-center gap-3 p-2.5 rounded-xl bg-neutral-50/80 dark:bg-neutral-800/40 border border-slate-100 dark:border-neutral-800/60 hover:bg-neutral-100/70 dark:hover:bg-neutral-800/70 transition-colors">
-                  <div className="w-10 h-10 rounded-xl bg-[#FFF6D6] dark:bg-amber-950/40 text-[#D99B00] dark:text-[#FFC928] flex items-center justify-center shrink-0">
-                    <Globe className="w-4 h-4" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <span className="block text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-                      WEBSITE
-                    </span>
-                    {user.website && user.website !== '—' ? (
-                      <a
-                        href={user.website}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-xs font-semibold text-[#D99B00] dark:text-[#FFC928] truncate block hover:underline"
-                      >
-                        {user.website.replace('https://', '')}
-                      </a>
-                    ) : (
-                      <span className="text-xs font-semibold text-neutral-900 dark:text-white truncate block">
-                        —
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Privacy Footnote */}
-              <p className="text-[10.5px] text-neutral-400 dark:text-neutral-500 pt-2 border-t border-slate-100 dark:border-neutral-800/80 leading-relaxed">
-                Who sees email, phone, and website is controlled in <strong>Settings → Safety & Privacy</strong>. Use <strong>Account Settings</strong> to change the values.
-              </p>
-            </div>
-
             {/* EDUCATION CARD */}
             <div className="bg-white dark:bg-[#12161D] border border-slate-200/90 dark:border-neutral-800 rounded-2xl p-5 shadow-xs space-y-4">
               <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-neutral-800/80">
@@ -777,7 +649,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                       setSelectedEducation(user.education?.[0] || null);
                       setIsEducationModalOpen(true);
                     }}
-                    className="flex items-center gap-1 text-xs font-semibold text-neutral-700 dark:text-neutral-300 hover:text-neutral-950 dark:hover:text-white p-1 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+                    className="flex items-center gap-1 text-xs font-semibold text-neutral-700 dark:text-neutral-300 hover:text-neutral-950 dark:hover:text-white p-1 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
                   >
                     <Edit className="w-3.5 h-3.5" />
                     <span>Edit</span>
@@ -809,7 +681,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     setSelectedEducation(null);
                     setIsEducationModalOpen(true);
                   }}
-                  className="w-full py-2.5 rounded-xl border border-dashed border-slate-300 dark:border-neutral-700 text-xs font-semibold text-neutral-600 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-800/40 hover:border-neutral-400 transition-colors flex items-center justify-center gap-1.5"
+                  className="w-full py-2.5 rounded-xl border border-dashed border-slate-300 dark:border-neutral-700 text-xs font-semibold text-neutral-600 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-800/40 hover:border-neutral-400 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Plus className="w-4 h-4 text-neutral-500" />
                   <span>Add Education</span>
@@ -817,7 +689,166 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               )}
             </div>
 
+            {/* CONTACT CARD */}
+            <div className="bg-white dark:bg-[#12161D] border border-slate-200/90 dark:border-neutral-800 rounded-2xl p-5 shadow-xs space-y-4">
+              <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-neutral-800/80">
+                <h3 className="text-sm font-bold text-neutral-900 dark:text-white">
+                  Contact
+                </h3>
+                {isOwner && (
+                  <button
+                    onClick={() => setIsEditProfileOpen(true)}
+                    className="flex items-center gap-1 text-xs font-semibold text-neutral-700 dark:text-neutral-300 hover:text-neutral-950 dark:hover:text-white p-1 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
+                  >
+                    <Edit className="w-3.5 h-3.5" />
+                    <span>Edit in Settings</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Contact methods with soft yellow icon squares */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                {/* Email */}
+                <div className="flex items-center gap-3 p-2.5 rounded-xl bg-neutral-50/80 dark:bg-neutral-800/40 border border-slate-100 dark:border-neutral-800/60 hover:bg-neutral-100/70 dark:hover:bg-neutral-800/70 transition-colors min-w-0">
+                  <div className="w-9 h-9 rounded-xl bg-[#FFF6D6] dark:bg-amber-950/40 text-[#D99B00] dark:text-[#FFC928] flex items-center justify-center shrink-0">
+                    <Mail className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <span className="block text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                      EMAIL
+                    </span>
+                    <a
+                      href={`mailto:${user.email || 'nauman.za01@gmail.com'}`}
+                      className="text-xs font-semibold text-neutral-900 dark:text-white truncate block hover:underline"
+                    >
+                      {user.email || 'nauman.za01@gmail.com'}
+                    </a>
+                  </div>
+                </div>
+
+                {/* Phone */}
+                <div className="flex items-center gap-3 p-2.5 rounded-xl bg-neutral-50/80 dark:bg-neutral-800/40 border border-slate-100 dark:border-neutral-800/60 hover:bg-neutral-100/70 dark:hover:bg-neutral-800/70 transition-colors min-w-0">
+                  <div className="w-9 h-9 rounded-xl bg-[#FFF6D6] dark:bg-amber-950/40 text-[#D99B00] dark:text-[#FFC928] flex items-center justify-center shrink-0">
+                    <Phone className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <span className="block text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                      PHONE
+                    </span>
+                    <span className="text-xs font-semibold text-neutral-900 dark:text-white truncate block">
+                      {user.phone && user.phone !== '—' ? user.phone : '—'}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Website */}
+                <div className="flex items-center gap-3 p-2.5 rounded-xl bg-neutral-50/80 dark:bg-neutral-800/40 border border-slate-100 dark:border-neutral-800/60 hover:bg-neutral-100/70 dark:hover:bg-neutral-800/70 transition-colors min-w-0">
+                  <div className="w-9 h-9 rounded-xl bg-[#FFF6D6] dark:bg-amber-950/40 text-[#D99B00] dark:text-[#FFC928] flex items-center justify-center shrink-0">
+                    <Globe className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <span className="block text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                      WEBSITE
+                    </span>
+                    {user.website && user.website !== '—' ? (
+                      <a
+                        href={user.website}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-xs font-semibold text-[#D99B00] dark:text-[#FFC928] truncate block hover:underline"
+                      >
+                        {user.website.replace('https://', '')}
+                      </a>
+                    ) : (
+                      <span className="text-xs font-semibold text-neutral-900 dark:text-white truncate block">
+                        —
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Privacy Footnote */}
+              <p className="text-[10.5px] text-neutral-400 dark:text-neutral-500 pt-2 border-t border-slate-100 dark:border-neutral-800/80 leading-relaxed">
+                Who sees email, phone, and website is controlled in <strong>Settings → Safety & Privacy</strong>. Use <strong>Account Settings</strong> to change the values.
+              </p>
+            </div>
+
           </div>
+
+          {/* RIGHT COLUMN: People also viewed (4 of 12 cols) */}
+          <aside className="lg:col-span-4 space-y-5 lg:sticky lg:top-20">
+            <div className="bg-white dark:bg-[#12161D] border border-slate-200/90 dark:border-neutral-800 rounded-2xl p-5 shadow-xs space-y-4">
+              <div className="flex items-center justify-between pb-2.5 border-b border-slate-100 dark:border-neutral-800/80">
+                <h3 className="text-sm font-bold text-neutral-900 dark:text-white flex items-center gap-2">
+                  <Eye className="w-4 h-4 text-[#D99B00] dark:text-[#FFC928]" />
+                  <span>People also viewed</span>
+                </h3>
+              </div>
+
+              <div className="divide-y divide-slate-100 dark:divide-neutral-800/70">
+                {peopleAlsoViewed.map((person) => {
+                  const isConnected = Boolean(connectedViewedIds[person.id]);
+                  return (
+                    <div
+                      key={person.id}
+                      className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-2.5"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => onUserClick?.(person)}
+                        className="flex items-center gap-2.5 min-w-0 flex-1 text-left group cursor-pointer"
+                      >
+                        <Avatar
+                          src={person.avatar}
+                          name={person.name}
+                          size="sm"
+                          className="w-10 h-10 rounded-full object-cover shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1">
+                            <span className="text-xs font-bold text-neutral-900 dark:text-white truncate group-hover:underline">
+                              {person.name}
+                            </span>
+                            {person.isVerified && (
+                              <span className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-neutral-950 dark:bg-white text-white dark:text-neutral-950 shrink-0">
+                                <Check className="w-2 h-2 stroke-[3]" />
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate mt-0.5">
+                            {person.role || person.company || `@${person.handle}`}
+                          </p>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleToggleConnectViewed(person)}
+                        className={`px-2.5 py-1.5 rounded-xl text-[11px] font-semibold transition-all inline-flex items-center gap-1 shrink-0 whitespace-nowrap cursor-pointer ${
+                          isConnected
+                            ? 'bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300'
+                            : 'border border-slate-200 dark:border-neutral-700 text-neutral-800 dark:text-neutral-200 hover:border-[#FFC928] hover:bg-[#FFC928]/10'
+                        }`}
+                      >
+                        {isConnected ? (
+                          <>
+                            <Check className="w-3 h-3 text-emerald-500" />
+                            <span>Sent</span>
+                          </>
+                        ) : (
+                          <>
+                            <UserPlus className="w-3 h-3" />
+                            <span>Connect</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </aside>
 
         </div>
       )}
@@ -1008,17 +1039,30 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             userArticles.map((article) => (
               <div
                 key={article.id}
-                className="bg-white dark:bg-[#12161D] border border-slate-200/90 dark:border-neutral-800 rounded-2xl p-5 shadow-xs space-y-2"
+                role="button"
+                tabIndex={0}
+                onClick={() => onSelectArticle?.(article)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onSelectArticle?.(article);
+                  }
+                }}
+                className="group bg-white dark:bg-[#12161D] border border-slate-200/90 dark:border-neutral-800 hover:border-[#FFC928]/70 dark:hover:border-[#FFC928]/50 hover:shadow-sm rounded-2xl p-5 shadow-xs space-y-2 transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#FFC928]/40"
               >
                 <span className="text-xs font-semibold text-[#B87A00] dark:text-[#FFC928]">
                   {article.category} · {article.readTime}
                 </span>
-                <h3 className="text-base font-bold text-neutral-900 dark:text-white">
+                <h3 className="text-base font-bold text-neutral-900 dark:text-white group-hover:text-[#B87A00] dark:group-hover:text-[#FFC928] transition-colors">
                   {article.title}
                 </h3>
-                <p className="text-xs text-neutral-600 dark:text-neutral-300">
+                <p className="text-xs text-neutral-600 dark:text-neutral-300 leading-relaxed">
                   {article.excerpt}
                 </p>
+                <span className="inline-flex items-center gap-1 pt-1 text-[11px] font-semibold text-[#B87A00] dark:text-[#FFC928]">
+                  <span>Read article</span>
+                  <ExternalLink className="w-3 h-3" />
+                </span>
               </div>
             ))
           )}

@@ -1,16 +1,46 @@
 import React, { useState } from 'react';
-import { Calendar, Clock, MapPin, Users, Check, ExternalLink } from 'lucide-react';
-import { PitchEvent } from '../../types';
-import { Avatar } from '../common/Avatar';
+import { Calendar, Clock, MapPin, Users, Check, Share2, ArrowRight } from 'lucide-react';
+import { PitchEvent, User } from '../../types';
 import { Badge } from '../common/Badge';
+import { EventDetailPage } from '../events/EventDetailPage';
 
 interface EventsViewProps {
   events: PitchEvent[];
   onToggleAttend: (eventId: string) => void;
+  onShareEvent?: (event: PitchEvent) => void;
+  onOrganizerClick?: (user: User) => void;
+  onMessageHost?: (event: PitchEvent) => void;
+  onToast?: (msg: string) => void;
+  selectedEventId?: string | null;
+  onSelectEventId?: (eventId: string | null) => void;
 }
 
-export const EventsView: React.FC<EventsViewProps> = ({ events, onToggleAttend }) => {
+export const EventsView: React.FC<EventsViewProps> = ({
+  events,
+  onToggleAttend,
+  onShareEvent,
+  onOrganizerClick,
+  onMessageHost,
+  onToast,
+  selectedEventId: controlledSelectedEventId,
+  onSelectEventId,
+}) => {
   const [selectedFilter, setSelectedFilter] = useState<'all' | 'attending' | 'virtual' | 'inperson'>('all');
+  const [localSelectedEventId, setLocalSelectedEventId] = useState<string | null>(null);
+
+  const selectedEventId =
+    controlledSelectedEventId !== undefined ? controlledSelectedEventId : localSelectedEventId;
+  const setSelectedEventId = (id: string | null) => {
+    if (onSelectEventId) {
+      onSelectEventId(id);
+    } else {
+      setLocalSelectedEventId(id);
+    }
+  };
+
+  const selectedEvent = selectedEventId
+    ? events.find((e) => e.id === selectedEventId) || null
+    : null;
 
   const attendingCount = events.filter((e) => e.isAttending).length;
   const virtualCount = events.filter((e) => e.isVirtual).length;
@@ -30,6 +60,31 @@ export const EventsView: React.FC<EventsViewProps> = ({ events, onToggleAttend }
     return true;
   });
 
+  const handleShare = (evt: PitchEvent) => {
+    if (onShareEvent) {
+      onShareEvent(evt);
+    } else {
+      navigator.clipboard?.writeText(`${window.location.origin}/#event-${evt.id}`).catch(() => {});
+      onToast?.('Event link copied to clipboard!');
+    }
+  };
+
+  if (selectedEvent) {
+    return (
+      <EventDetailPage
+        event={selectedEvent}
+        allEvents={events}
+        onBack={() => setSelectedEventId(null)}
+        onSelectEvent={(id) => setSelectedEventId(id)}
+        onToggleAttend={onToggleAttend}
+        onShareEvent={handleShare}
+        onOrganizerClick={onOrganizerClick}
+        onMessageHost={onMessageHost}
+        onToast={onToast}
+      />
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div className="bg-white dark:bg-[#12161D] border border-slate-200/90 dark:border-neutral-800 rounded-2xl p-5 shadow-xs flex items-center justify-between">
@@ -38,7 +93,7 @@ export const EventsView: React.FC<EventsViewProps> = ({ events, onToggleAttend }
             Upcoming Pitches & Masterclasses
           </h2>
           <p className="text-xs text-neutral-500">
-            Live pitch nights, venture office hours, and curated creator roundtables.
+            Click any event for full agenda, details, calendar invite, and sharing options.
           </p>
         </div>
       </div>
@@ -51,7 +106,7 @@ export const EventsView: React.FC<EventsViewProps> = ({ events, onToggleAttend }
             <button
               key={opt.id}
               onClick={() => setSelectedFilter(opt.id)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition-all ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
                 isActive
                   ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 font-semibold shadow-2xs'
                   : 'bg-white dark:bg-[#12161D] border border-slate-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white'
@@ -73,7 +128,16 @@ export const EventsView: React.FC<EventsViewProps> = ({ events, onToggleAttend }
           return (
             <div
               key={evt.id}
-              className="bg-white dark:bg-[#12161D] border border-slate-200/90 dark:border-neutral-800 rounded-2xl p-5 shadow-xs hover:border-neutral-300 dark:hover:border-neutral-700 transition-colors flex flex-col justify-between space-y-4"
+              role="button"
+              tabIndex={0}
+              onClick={() => setSelectedEventId(evt.id)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setSelectedEventId(evt.id);
+                }
+              }}
+              className="group bg-white dark:bg-[#12161D] border border-slate-200/90 dark:border-neutral-800 rounded-2xl p-5 shadow-xs hover:border-[#FFC928]/70 dark:hover:border-[#FFC928]/50 hover:shadow-sm transition-all flex flex-col justify-between space-y-4 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#FFC928]/40"
             >
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between text-xs">
@@ -85,11 +149,11 @@ export const EventsView: React.FC<EventsViewProps> = ({ events, onToggleAttend }
                   </span>
                 </div>
 
-                <h3 className="text-base font-bold text-neutral-900 dark:text-white leading-snug">
+                <h3 className="text-base font-bold text-neutral-900 dark:text-white leading-snug group-hover:text-[#B87A00] dark:group-hover:text-[#FFC928] transition-colors">
                   {evt.title}
                 </h3>
 
-                <p className="text-xs text-neutral-600 dark:text-neutral-300 leading-relaxed">
+                <p className="text-xs text-neutral-600 dark:text-neutral-300 leading-relaxed line-clamp-3">
                   {evt.description}
                 </p>
 
@@ -107,32 +171,56 @@ export const EventsView: React.FC<EventsViewProps> = ({ events, onToggleAttend }
                     <span className="truncate">{evt.location}</span>
                   </div>
                 </div>
+
+                <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#B87A00] dark:text-[#FFC928] opacity-85 group-hover:opacity-100 pt-1">
+                  <span>View details</span>
+                  <ArrowRight className="w-3 h-3 transition-transform group-hover:translate-x-0.5" />
+                </div>
               </div>
 
               {/* Footer */}
-              <div className="pt-3 border-t border-slate-100 dark:border-neutral-800 flex items-center justify-between">
+              <div className="pt-3 border-t border-slate-100 dark:border-neutral-800 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 text-xs text-neutral-500">
                   <Users className="w-3.5 h-3.5" />
                   <span className="tabular-nums font-medium">{evt.attendeesCount} attending</span>
                 </div>
 
-                <button
-                  onClick={() => onToggleAttend(evt.id)}
-                  className={`px-4 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 active:scale-95 ${
-                    evt.isAttending
-                      ? 'bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300'
-                      : 'bg-[#FFC928] hover:bg-[#F0BC1F] text-neutral-950 shadow-xs'
-                  }`}
-                >
-                  {evt.isAttending ? (
-                    <>
-                      <Check className="w-3.5 h-3.5" />
-                      <span>Attending</span>
-                    </>
-                  ) : (
-                    <span>RSVP / Join</span>
-                  )}
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleShare(evt);
+                    }}
+                    className="p-2 rounded-xl border border-slate-200 dark:border-neutral-700 text-neutral-500 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-50 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
+                    title="Share event"
+                    aria-label="Share event"
+                  >
+                    <Share2 className="w-3.5 h-3.5" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleAttend(evt.id);
+                    }}
+                    className={`px-4 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer ${
+                      evt.isAttending
+                        ? 'bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300'
+                        : 'bg-[#FFC928] hover:bg-[#F0BC1F] text-neutral-950 shadow-xs'
+                    }`}
+                  >
+                    {evt.isAttending ? (
+                      <>
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Attending</span>
+                      </>
+                    ) : (
+                      <span>RSVP / Join</span>
+                    )}
+                  </button>
+                </div>
               </div>
             </div>
           );

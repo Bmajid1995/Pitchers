@@ -14,7 +14,9 @@ export type ViewType =
   | 'my-companies'
   | 'legal'
   | 'hashtag'
-  | 'groups';
+  | 'groups'
+  | 'not-found'
+  | 'server-error';
 
 export type LegalSection = 'terms' | 'privacy' | 'code-of-conduct' | 'content-policies';
 
@@ -183,6 +185,21 @@ export interface PostCodeData {
   code: string;
 }
 
+export interface RepostSnapshot {
+  id: string;
+  author: User;
+  createdAt: string;
+  title?: string;
+  content: string;
+  categoryTag?: string;
+  postType?: ComposerMode | 'standard';
+  mediaUrl?: string;
+  mediaType?: 'image' | 'video';
+  jobData?: PostJobData;
+  eventData?: PostEventData;
+  codeData?: PostCodeData;
+}
+
 export interface Post {
   id: string;
   author: User;
@@ -199,6 +216,8 @@ export interface Post {
   jobData?: PostJobData;
   eventData?: PostEventData;
   codeData?: PostCodeData;
+  repostedPost?: RepostSnapshot;
+  repostType?: 'quote' | 'instant';
   likesCount: number;
   isLiked: boolean;
   commentsCount: number;

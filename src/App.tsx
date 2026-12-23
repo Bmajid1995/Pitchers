@@ -23,7 +23,8 @@ import {
   Project,
   LegalSection,
   GroupItem,
-  GroupPost
+  GroupPost,
+  RepostSnapshot
 } from './types';
 import { 
   CURRENT_USER, 
@@ -65,6 +66,7 @@ import { PostComposer } from './components/feed/PostComposer';
 import { PostCard } from './components/feed/PostCard';
 import { CreatePostModal } from './components/feed/CreatePostModal';
 import { ShareModal } from './components/feed/ShareModal';
+import { RepostModal } from './components/feed/RepostModal';
 import { EditProfileModal } from './components/profile/EditProfileModal';
 import { CreateStartupModal } from './components/profile/CreateStartupModal';
 import { PeopleSuggestions } from './components/sidebar/PeopleSuggestions';
@@ -90,6 +92,7 @@ import { MyCompaniesView } from './components/views/MyCompaniesView';
 import { LegalView } from './components/views/LegalView';
 import { HashtagView } from './components/views/HashtagView';
 import { GroupsView } from './components/views/GroupsView';
+import { NotFoundPage, ServerErrorPage } from './components/views/ErrorPages';
 
 export default function App() {
   // Theme state
@@ -102,8 +105,25 @@ export default function App() {
   });
 
   // Current view & Feed tabs
-  const [currentView, setCurrentView] = useState<ViewType>('home');
+  const [currentView, setCurrentView] = useState<ViewType>(() => {
+    const hash = window.location.hash.toLowerCase();
+    const path = window.location.pathname;
+    if (hash === '#500' || hash === '#/500' || path === '/500') return 'server-error';
+    if (hash === '#404' || hash === '#/404' || path === '/404') return 'not-found';
+    if (path !== '/' && path !== '/index.html' && !path.startsWith('/assets/')) return 'not-found';
+    return 'home';
+  });
   const [previousView, setPreviousView] = useState<ViewType>('home');
+
+  useEffect(() => {
+    const onHashChange = () => {
+      const hash = window.location.hash.toLowerCase();
+      if (hash === '#500' || hash === '#/500') setCurrentView('server-error');
+      else if (hash === '#404' || hash === '#/404') setCurrentView('not-found');
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
   const [feedTab, setFeedTab] = useState<FeedTab>('newest');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFilter, setSearchFilter] = useState<SearchFilterType>('people');
@@ -130,6 +150,9 @@ export default function App() {
   const [createInitialMode, setCreateInitialMode] = useState<ComposerMode | undefined>();
   const [createInitialText, setCreateInitialText] = useState<string | undefined>();
   const [sharingPost, setSharingPost] = useState<Post | null>(null);
+  const [sharingEvent, setSharingEvent] = useState<PitchEvent | null>(null);
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+  const [repostingPost, setRepostingPost] = useState<Post | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isProfilePublicView, setIsProfilePublicView] = useState(false);
   const [isHeaderEditProfileOpen, setIsHeaderEditProfileOpen] = useState(false);
@@ -241,20 +264,145 @@ export default function App() {
   };
 
   const handleRepost = (postId: string) => {
-    const updated = posts.map((p) => {
-      if (p.id === postId) {
-        const isReposted = !p.isReposted;
-        showToast(isReposted ? 'Reposted to your Pitchers network' : 'Undo repost');
+    const target = posts.find((p) => p.id === postId);
+    if (!target) return;
+    setRepostingPost(target);
+  };
+
+  const handleConfirmRepost = (targetPost: Post, commentary: string, mode: 'quote' | 'instant') => {
+    const source =
+      targetPost.repostType === 'instant' && targetPost.repostedPost
+        ? targetPost.repostedPost
+        : targetPost;
+
+    const snapshot: RepostSnapshot = {
+      id: source.id,
+      author: source.author,
+      createdAt: source.createdAt,
+      title: source.title,
+      content: source.content,
+      categoryTag: source.categoryTag,
+      postType: source.postType,
+      mediaUrl: source.mediaUrl,
+      mediaType: source.mediaType,
+      jobData: source.jobData,
+      eventData: source.eventData,
+      codeData: source.codeData,
+    };
+
+    const newRepost: Post = {
+      id: `repost_${Date.now()}`,
+      author: currentUser,
+      createdAt: 'Just now',
+      content: mode === 'quote' ? commentary : '',
+      postType: 'standard',
+      repostedPost: snapshot,
+      repostType: mode,
+      likesCount: 0,
+      isLiked: false,
+      commentsCount: 0,
+      repostsCount: 0,
+      isReposted: false,
+      isBookmarked: false,
+      comments: [],
+      views: 1,
+    };
+
+    const updatedOriginal = posts.map((p) => {
+      if (p.id === targetPost.id || p.id === source.id) {
         return {
           ...p,
-          isReposted,
-          repostsCount: isReposted ? p.repostsCount + 1 : Math.max(0, p.repostsCount - 1),
+          isReposted: true,
+          repostsCount: p.repostsCount + 1,
         };
       }
       return p;
     });
+
+    const nextPosts = [newRepost, ...updatedOriginal];
+    setPosts(nextPosts);
+    saveStoredPosts(nextPosts);
+    showToast(
+      mode === 'quote'
+        ? 'Reposted with your thoughts to your feed'
+        : 'Reposted to your Pitchers network'
+    );
+  };
+
+  const handleUndoRepost = (postId: string) => {
+    const target = posts.find((p) => p.id === postId);
+    const sourceId = target?.repostType === 'instant' && target.repostedPost
+      ? target.repostedPost.id
+      : postId;
+
+    // Remove the most recent instant repost by currentUser for this source post
+    let removedOne = false;
+    const filtered = posts.filter((p) => {
+      if (
+        !removedOne &&
+        p.author.id === currentUser.id &&
+        p.repostType === 'instant' &&
+        p.repostedPost?.id === sourceId
+      ) {
+        removedOne = true;
+        return false;
+      }
+      return true;
+    });
+
+    const updated = filtered.map((p) => {
+      if (p.id === postId || p.id === sourceId) {
+        return {
+          ...p,
+          isReposted: false,
+          repostsCount: Math.max(0, p.repostsCount - 1),
+        };
+      }
+      return p;
+    });
+
     setPosts(updated);
     saveStoredPosts(updated);
+    showToast('Repost removed');
+  };
+
+  const handleReshareJob = (job: Job, comment: string) => {
+    const newPost: Post = {
+      id: `job_reshare_${Date.now()}`,
+      author: currentUser,
+      createdAt: 'Just now',
+      title: `Sharing Opportunity: ${job.title}`,
+      content:
+        comment ||
+        `Check out this ${job.type} opportunity at ${job.company} (${job.location}). Worth a look for anyone in my network!`,
+      categoryTag: 'Job Share',
+      isHiring: true,
+      postType: 'job',
+      jobData: {
+        title: job.title,
+        company: job.company,
+        location: job.location,
+        type: job.type,
+        salary: job.salary,
+      },
+      likesCount: 0,
+      isLiked: false,
+      commentsCount: 0,
+      repostsCount: 0,
+      isReposted: false,
+      isBookmarked: false,
+      comments: [],
+      views: 1,
+    };
+
+    const nextPosts = [newPost, ...posts];
+    setPosts(nextPosts);
+    saveStoredPosts(nextPosts);
+    showToast(
+      comment
+        ? `Reshared "${job.title}" with your comment to the feed!`
+        : `Reshared "${job.title}" to your Pitchers feed!`
+    );
   };
 
   const handleAddComment = (
@@ -675,6 +823,8 @@ export default function App() {
     setIsCreateStartupModalOpen(false);
     setIsHeaderEditProfileOpen(false);
     setSharingPost(null);
+    setSharingEvent(null);
+    setSelectedEventId(null);
 
     if (view === 'profile') {
       setViewingProfileUser(currentUser);
@@ -904,7 +1054,55 @@ export default function App() {
       />
 
       {/* Main Global Layout */}
-      {currentView === 'legal' ? (
+      {currentView === 'not-found' ? (
+        <main className="flex-1 w-full pb-20 md:pb-12 animate-in fade-in duration-150">
+          <NotFoundPage
+            requestedPath={
+              window.location.pathname !== '/' && window.location.pathname !== '/index.html'
+                ? window.location.pathname
+                : window.location.hash && window.location.hash !== '#404' && window.location.hash !== '#/404'
+                ? window.location.hash
+                : undefined
+            }
+            onGoHome={() => {
+              if (window.location.hash || (window.location.pathname !== '/' && window.location.pathname !== '/index.html')) {
+                window.history.replaceState(null, '', '/');
+              }
+              handleSelectView('home');
+            }}
+            onGoBack={() => {
+              if (window.location.hash) {
+                window.history.replaceState(null, '', '/');
+              }
+              handleSelectView(previousView && previousView !== 'not-found' ? previousView : 'home');
+            }}
+            onNavigate={(view) => {
+              if (window.location.hash) {
+                window.history.replaceState(null, '', '/');
+              }
+              handleSelectView(view);
+            }}
+          />
+        </main>
+      ) : currentView === 'server-error' ? (
+        <main className="flex-1 w-full pb-20 md:pb-12 animate-in fade-in duration-150">
+          <ServerErrorPage
+            onRetry={() => {
+              if (window.location.hash) {
+                window.history.replaceState(null, '', '/');
+              }
+              handleSelectView(previousView && previousView !== 'server-error' ? previousView : 'home');
+            }}
+            onGoHome={() => {
+              if (window.location.hash) {
+                window.history.replaceState(null, '', '/');
+              }
+              handleSelectView('home');
+            }}
+            onToast={showToast}
+          />
+        </main>
+      ) : currentView === 'legal' ? (
         <main className="flex-1 w-full pb-20 md:pb-12 animate-in fade-in duration-150">
           <LegalView
             activeTab={activeLegalSection}
@@ -1011,7 +1209,7 @@ export default function App() {
         {/* CENTER COLUMN: Main Content Area */}
         <main 
           className={`w-full min-w-0 flex-1 pt-4 sm:pt-6 pb-20 md:pb-12 ${
-            currentView === 'profile' || currentView === 'messages'
+            currentView === 'profile' || currentView === 'messages' || (currentView === 'events' && Boolean(selectedEventId))
               ? 'max-w-[956px]' 
               : 'max-w-[640px]'
           }`}
@@ -1072,6 +1270,7 @@ export default function App() {
               jobs={jobs}
               onApply={handleApplyJob}
               onSaveJob={handleSaveJob}
+              onReshareJob={handleReshareJob}
               onToast={showToast}
               initialJobId={initialJobIdForJobsView}
               onActiveJobChange={setInitialJobIdForJobsView}
@@ -1105,6 +1304,15 @@ export default function App() {
             <EventsView
               events={events}
               onToggleAttend={handleToggleAttendEvent}
+              onShareEvent={setSharingEvent}
+              onOrganizerClick={handleUserClick}
+              selectedEventId={selectedEventId}
+              onSelectEventId={setSelectedEventId}
+              onMessageHost={(evt) => {
+                handleSelectView('messages');
+                showToast(`Opened messages to contact ${evt.organizer.name}`);
+              }}
+              onToast={showToast}
             />
           )}
 
@@ -1188,6 +1396,11 @@ export default function App() {
               onDeletePost={handleDeletePost}
               onUserClick={handleUserClick}
               onHashtagClick={handleHashtagClick}
+              onSelectArticle={(art) => {
+                setActiveArticleForReader(art);
+                setCurrentView('articles');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
               onNavigateToMessages={(targetUser) => {
                 handleSelectView('messages');
               }}
@@ -1238,7 +1451,7 @@ export default function App() {
         </main>
 
         {/* RIGHT COLUMN: Articles Sidebar (Categories Grid & Article Intelligence) on Articles Page, OR Roles & People on other pages */}
-        {currentView !== 'profile' && currentView !== 'messages' && (
+        {currentView !== 'profile' && currentView !== 'messages' && !(currentView === 'events' && selectedEventId) && (
           currentView === 'articles' ? (
             <aside className="w-[300px] shrink-0 hidden lg:flex flex-col gap-3 sticky top-14 pt-4 sm:pt-6 self-start z-10 select-none">
               <ArticlesSidebarWidget
@@ -1353,10 +1566,101 @@ export default function App() {
         post={sharingPost}
         isOpen={Boolean(sharingPost)}
         onClose={() => setSharingPost(null)}
+        onToast={showToast}
+        onRepost={(id) => {
+          setSharingPost(null);
+          handleRepost(id);
+        }}
         onShareToMessages={(post) => {
           handleSelectView('messages');
           showToast(`Prepared message link for @${post.author.handle}`);
         }}
+      />
+
+      {/* Share Event Modal (Pitchers + External Socials) */}
+      <ShareModal
+        post={
+          sharingEvent
+            ? {
+                id: sharingEvent.id,
+                author: sharingEvent.organizer,
+                createdAt: sharingEvent.date,
+                title: sharingEvent.title,
+                content: sharingEvent.description,
+                categoryTag: sharingEvent.category,
+                postType: 'event',
+                eventData: {
+                  title: sharingEvent.title,
+                  date: sharingEvent.date,
+                  time: sharingEvent.time,
+                  location: sharingEvent.location,
+                  isVirtual: sharingEvent.isVirtual,
+                  attendeesCount: sharingEvent.attendeesCount,
+                  isAttending: sharingEvent.isAttending,
+                },
+                likesCount: 0,
+                isLiked: false,
+                commentsCount: 0,
+                repostsCount: 0,
+                isReposted: false,
+                isBookmarked: false,
+                comments: [],
+              }
+            : null
+        }
+        isOpen={Boolean(sharingEvent)}
+        onClose={() => setSharingEvent(null)}
+        onToast={showToast}
+        modalTitle="Share this Event"
+        modalSubtitle="Invite others on Pitchers or share across social media"
+        customUrl={sharingEvent ? `${window.location.origin}/#event-${sharingEvent.id}` : undefined}
+        linkLabel="Direct Event Link"
+        repostLabel="Repost Event"
+        onRepost={() => {
+          if (!sharingEvent) return;
+          const eventAsPost: Post = {
+            id: `event_share_${sharingEvent.id}`,
+            author: sharingEvent.organizer,
+            createdAt: sharingEvent.date,
+            title: sharingEvent.title,
+            content: sharingEvent.description,
+            categoryTag: sharingEvent.category,
+            postType: 'event',
+            eventData: {
+              title: sharingEvent.title,
+              date: sharingEvent.date,
+              time: sharingEvent.time,
+              location: sharingEvent.location,
+              isVirtual: sharingEvent.isVirtual,
+              attendeesCount: sharingEvent.attendeesCount,
+              isAttending: sharingEvent.isAttending,
+            },
+            likesCount: 0,
+            isLiked: false,
+            commentsCount: 0,
+            repostsCount: 0,
+            isReposted: false,
+            isBookmarked: false,
+            comments: [],
+          };
+          setSharingEvent(null);
+          setRepostingPost(eventAsPost);
+        }}
+        onShareToMessages={() => {
+          if (!sharingEvent) return;
+          handleSelectView('messages');
+          showToast(`Prepared event invite for "${sharingEvent.title}"`);
+        }}
+      />
+
+      {/* Repost Modal (with optional commentary text & instant repost) */}
+      <RepostModal
+        post={repostingPost}
+        currentUser={currentUser}
+        isOpen={Boolean(repostingPost)}
+        onClose={() => setRepostingPost(null)}
+        onConfirmRepost={handleConfirmRepost}
+        onUndoRepost={handleUndoRepost}
       />
 
       {/* Header Edit Profile Modal */}

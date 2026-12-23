@@ -60,13 +60,13 @@ export const PostComposer: React.FC<PostComposerProps> = ({ currentUser, onOpenM
           })}
         </div>
 
-        {/* Yellow Post Button */}
+        {/* Yellow Pitch Button */}
         <button
           type="button"
           onClick={() => onOpenModal()}
           className="px-5 py-1.5 rounded-lg bg-[#FDE68A] hover:bg-[#FCD34D] text-[#92400E] dark:bg-[#FFC928]/25 dark:text-[#FFC928] dark:hover:bg-[#FFC928]/35 font-semibold text-xs shadow-2xs transition-colors cursor-pointer shrink-0"
         >
-          Post
+          Pitch
         </button>
       </div>
     </div>
