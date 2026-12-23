@@ -47,6 +47,9 @@ export interface Project {
   isFollowing?: boolean;
   industry?: string;
   employeesCount?: string;
+  startupProfile?: Record<string, unknown>;
+  productProfile?: Record<string, unknown>;
+  institutionProfile?: Record<string, unknown>;
 }
 
 export interface NavBadges {

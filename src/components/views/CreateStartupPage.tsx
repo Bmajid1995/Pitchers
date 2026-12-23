@@ -17,6 +17,9 @@ import {
 import { Project, User, ViewType, Post, Job } from '../../types';
 import { Avatar } from '../common/Avatar';
 import { CompanyPageAdminView } from './CompanyPageAdminView';
+import { StartupOnboardingForm } from './StartupOnboardingForm';
+import { ProductOnboardingForm } from './ProductOnboardingForm';
+import { InstitutionOnboardingForm } from './InstitutionOnboardingForm';
 
 export type VentureKind = 'startup' | 'product' | 'institution';
 
@@ -523,9 +526,58 @@ export const CreateStartupPage: React.FC<CreateStartupPageProps> = ({
   }
 
   // ----------------------------------------------------
-  // SCREEN 2: EXACT SETUP FORM MATCHING UPLOADED REFERENCE
-  // Same across Startup, Product, and Educational Institution
+  // SCREEN 2A: DEDICATED 5-STEP STARTUP ONBOARDING WIZARD
   // ----------------------------------------------------
+  if (selectedKind === 'startup') {
+    return (
+      <StartupOnboardingForm
+        currentUser={currentUser}
+        onBack={() => setSelectedKind(null)}
+        onComplete={(newProject) => {
+          onCreateStartup(newProject);
+          setCreatedProject(newProject);
+        }}
+        onToast={onToast}
+      />
+    );
+  }
+
+  // ----------------------------------------------------
+  // SCREEN 2B: DEDICATED 8-STEP PRODUCT ONBOARDING WIZARD
+  // ----------------------------------------------------
+  if (selectedKind === 'product') {
+    return (
+      <ProductOnboardingForm
+        currentUser={currentUser}
+        onBack={() => setSelectedKind(null)}
+        onComplete={(newProject) => {
+          onCreateStartup(newProject);
+          setCreatedProject(newProject);
+        }}
+        onToast={onToast}
+      />
+    );
+  }
+
+  // ----------------------------------------------------
+  // SCREEN 2C: DEDICATED 8-STEP EDUCATIONAL INSTITUTION WIZARD
+  // ----------------------------------------------------
+  if (selectedKind === 'institution') {
+    return (
+      <InstitutionOnboardingForm
+        currentUser={currentUser}
+        allProjects={allProjects}
+        onBack={() => setSelectedKind(null)}
+        onComplete={(newProject) => {
+          onCreateStartup(newProject);
+          setCreatedProject(newProject);
+        }}
+        onToast={onToast}
+      />
+    );
+  }
+
+  // Fallback setup form
   const currentOption = VENTURE_OPTIONS.find((o) => o.id === selectedKind) || VENTURE_OPTIONS[0];
 
   return (
