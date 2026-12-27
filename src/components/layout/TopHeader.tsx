@@ -34,6 +34,7 @@ import {
   Post 
 } from '../../types';
 import { Avatar } from '../common/Avatar';
+import { PitchersBrandLogo } from '../common/PitchersBrandLogo';
 import { Badge } from '../common/Badge';
 import { InteractiveSearchBar } from '../search/InteractiveSearchBar';
 
@@ -227,13 +228,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             className="flex items-center focus:outline-none cursor-pointer group"
             aria-label="Pitchers Home"
           >
-            <div className="h-11 sm:h-12 overflow-hidden flex items-center rounded-lg dark:bg-white dark:px-2 transition-transform group-hover:scale-[1.02]">
-              <img
-                src="/assets/aistudio/Final_a05925f9.png"
-                alt="Pitchers"
-                className="h-[60px] sm:h-[72px] w-auto max-w-none object-contain select-none -ml-2"
-              />
-            </div>
+            <PitchersBrandLogo className="transition-transform group-hover:scale-[1.02]" />
           </button>
         </div>
 

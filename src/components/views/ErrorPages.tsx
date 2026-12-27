@@ -9,6 +9,7 @@ import {
   ChevronUp,
 } from 'lucide-react';
 import { ViewType } from '../../types';
+import { PitchersBrandLogo } from '../common/PitchersBrandLogo';
 
 interface NotFoundPageProps {
   onGoHome: () => void;
@@ -176,14 +177,10 @@ export const NotFoundPage: React.FC<NotFoundPageProps> = ({
         <button
           type="button"
           onClick={onGoHome}
-          className="inline-flex items-center gap-2 focus:outline-none cursor-pointer group mx-auto"
+          className="inline-flex items-center justify-center focus:outline-none cursor-pointer group mx-auto"
+          aria-label="Pitchers Home"
         >
-          <span className="w-7 h-7 rounded-lg bg-[#FFC928] text-neutral-950 font-bold flex items-center justify-center text-xs font-serif">
-            Pi
-          </span>
-          <span className="font-serif italic text-lg font-bold tracking-tight text-neutral-900 dark:text-white group-hover:opacity-80 transition-opacity">
-            Pitchers.
-          </span>
+          <PitchersBrandLogo className="transition-transform group-hover:scale-[1.02]" />
         </button>
 
         {/* Illustration */}
@@ -297,14 +294,10 @@ export const ServerErrorPage: React.FC<ServerErrorPageProps> = ({
         <button
           type="button"
           onClick={handleGoHome}
-          className="inline-flex items-center gap-2 focus:outline-none cursor-pointer group mx-auto"
+          className="inline-flex items-center justify-center focus:outline-none cursor-pointer group mx-auto"
+          aria-label="Pitchers Home"
         >
-          <span className="w-7 h-7 rounded-lg bg-[#FFC928] text-neutral-950 font-bold flex items-center justify-center text-xs font-serif">
-            Pi
-          </span>
-          <span className="font-serif italic text-lg font-bold tracking-tight text-neutral-900 dark:text-white group-hover:opacity-80 transition-opacity">
-            Pitchers.
-          </span>
+          <PitchersBrandLogo className="transition-transform group-hover:scale-[1.02]" />
         </button>
 
         {/* Illustration */}
