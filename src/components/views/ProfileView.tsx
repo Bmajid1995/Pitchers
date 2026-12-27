@@ -22,7 +22,7 @@ import {
   Rocket,
   Star
 } from 'lucide-react';
-import { User, Post, Article, ExperienceItem, EducationItem, SkillItem, Project } from '../../types';
+import { User, Post, Article, ExperienceItem, EducationItem, SkillItem, Project, RepostSnapshot } from '../../types';
 import { MOCK_USERS } from '../../data/mockData';
 import { Avatar } from '../common/Avatar';
 import { Badge } from '../common/Badge';
@@ -53,6 +53,8 @@ interface ProfileViewProps {
   onDeletePost?: (postId: string) => void;
   onUserClick?: (user: User) => void;
   onHashtagClick?: (tag: string) => void;
+  onOpenJob?: (source: Post | RepostSnapshot) => void;
+  onOpenEvent?: (source: Post | RepostSnapshot) => void;
   onSelectArticle?: (article: Article) => void;
   onNavigateToMessages?: (targetUser: User) => void;
   onToast?: (msg: string) => void;
@@ -76,6 +78,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   onDeletePost,
   onUserClick,
   onHashtagClick,
+  onOpenJob,
+  onOpenEvent,
   onSelectArticle,
   onNavigateToMessages,
   onToast,
@@ -1016,6 +1020,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 onDelete={onDeletePost}
                 onAuthorClick={onUserClick}
                 onHashtagClick={onHashtagClick}
+                onOpenJob={onOpenJob}
+                onOpenEvent={onOpenEvent}
                 onToast={onToast}
               />
             ))

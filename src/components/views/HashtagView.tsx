@@ -13,7 +13,7 @@ import {
   Heart,
   MessageSquare,
 } from 'lucide-react';
-import { Post, User } from '../../types';
+import { Post, RepostSnapshot, User } from '../../types';
 import { PostCard } from '../feed/PostCard';
 
 interface HashtagViewProps {
@@ -38,6 +38,8 @@ interface HashtagViewProps {
   onShare: (post: Post) => void;
   onDelete?: (postId: string) => void;
   onAuthorClick?: (user: User) => void;
+  onOpenJob?: (source: Post | RepostSnapshot) => void;
+  onOpenEvent?: (source: Post | RepostSnapshot) => void;
   onCreatePostWithTag?: (tag: string) => void;
   onToast?: (msg: string) => void;
 }
@@ -191,6 +193,8 @@ export const HashtagView: React.FC<HashtagViewProps> = ({
   onShare,
   onDelete,
   onAuthorClick,
+  onOpenJob,
+  onOpenEvent,
   onCreatePostWithTag,
   onToast,
 }) => {
@@ -638,6 +642,8 @@ export const HashtagView: React.FC<HashtagViewProps> = ({
                   onDelete={onDelete}
                   onAuthorClick={onAuthorClick}
                   onHashtagClick={onSelectTag}
+                  onOpenJob={onOpenJob}
+                  onOpenEvent={onOpenEvent}
                   onToast={onToast}
                   availableUsers={availableUsers}
                 />

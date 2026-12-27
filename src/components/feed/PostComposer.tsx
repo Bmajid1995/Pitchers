@@ -3,7 +3,6 @@ import {
   Image as ImageIcon, 
   Video, 
   FileText, 
-  Calendar, 
   BarChart2 
 } from 'lucide-react';
 import { User, ComposerMode } from '../../types';
@@ -12,9 +11,16 @@ import { Avatar } from '../common/Avatar';
 interface PostComposerProps {
   currentUser: User;
   onOpenModal: (mode?: ComposerMode) => void;
+  placeholder?: string;
+  buttonLabel?: string;
 }
 
-export const PostComposer: React.FC<PostComposerProps> = ({ currentUser, onOpenModal }) => {
+export const PostComposer: React.FC<PostComposerProps> = ({
+  currentUser,
+  onOpenModal,
+  placeholder = 'Share an update, ask a question or post a role... use #tags',
+  buttonLabel = 'Pitch',
+}) => {
   const actions: {
     id: ComposerMode;
     label: string;
@@ -23,7 +29,6 @@ export const PostComposer: React.FC<PostComposerProps> = ({ currentUser, onOpenM
     { id: 'photo', label: 'Photo', icon: ImageIcon },
     { id: 'video', label: 'Video', icon: Video },
     { id: 'article', label: 'Article', icon: FileText },
-    { id: 'event', label: 'Event', icon: Calendar },
     { id: 'poll', label: 'Poll', icon: BarChart2 },
   ];
 
@@ -37,7 +42,7 @@ export const PostComposer: React.FC<PostComposerProps> = ({ currentUser, onOpenM
           onClick={() => onOpenModal()}
           className="flex-1 text-left px-4 py-2.5 rounded-lg bg-gray-50/80 dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 text-neutral-400 dark:text-neutral-500 text-xs sm:text-[13px] hover:border-gray-300 dark:hover:border-neutral-700 transition-colors cursor-pointer select-none truncate"
         >
-          Share an update, ask a question or post a role... use #tags
+          {placeholder}
         </button>
       </div>
 
@@ -60,13 +65,13 @@ export const PostComposer: React.FC<PostComposerProps> = ({ currentUser, onOpenM
           })}
         </div>
 
-        {/* Yellow Pitch Button */}
+        {/* Yellow Action Button */}
         <button
           type="button"
           onClick={() => onOpenModal()}
           className="px-5 py-1.5 rounded-lg bg-[#FDE68A] hover:bg-[#FCD34D] text-[#92400E] dark:bg-[#FFC928]/25 dark:text-[#FFC928] dark:hover:bg-[#FFC928]/35 font-semibold text-xs shadow-2xs transition-colors cursor-pointer shrink-0"
         >
-          Pitch
+          {buttonLabel}
         </button>
       </div>
     </div>

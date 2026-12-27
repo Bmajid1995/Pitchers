@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { 
   X, 
   Image as ImageIcon, 
@@ -29,6 +30,11 @@ import {
   PostCodeData
 } from '../../types';
 import { Avatar } from '../common/Avatar';
+import {
+  POLL_DURATION_PRESETS,
+  formatPollEndDate,
+  toLocalDateTimeInputValue,
+} from '../../utils/pollUtils';
 
 interface CreatePostModalProps {
   isOpen: boolean;
@@ -37,7 +43,29 @@ interface CreatePostModalProps {
   onPublish: (newPost: Partial<Post>) => void;
   initialMode?: ComposerMode;
   initialText?: string;
+  contextLabel?: string;
+  isCompanyPost?: boolean;
 }
+
+const COMPANY_ANNOUNCEMENTS: {
+  id: string;
+  emoji: string;
+  label: string;
+  description: string;
+}[] = [
+  { id: 'company-update', emoji: '📢', label: 'Company Update', description: 'Company news' },
+  { id: 'product-launch', emoji: '🚀', label: 'Product Launch', description: 'New product or feature' },
+  { id: 'ideas-insights', emoji: '💡', label: 'Ideas & Insights', description: 'Thought leadership' },
+  { id: 'growth-update', emoji: '📈', label: 'Growth Update', description: 'Business progress' },
+  { id: 'partnership', emoji: '🤝', label: 'Partnership', description: 'Collaborations' },
+  { id: 'team-update', emoji: '👥', label: 'Team Update', description: 'Hiring and people' },
+  { id: 'funding-news', emoji: '💰', label: 'Funding News', description: 'Investment updates' },
+  { id: 'milestone', emoji: '🎯', label: 'Milestone', description: 'Goals and achievements' },
+  { id: 'design-update', emoji: '🎨', label: 'Design Update', description: 'Creative work' },
+  { id: 'achievement', emoji: '🏆', label: 'Achievement', description: 'Awards and recognition' },
+  { id: 'experiment', emoji: '🧪', label: 'Experiment', description: 'Testing and research' },
+  { id: 'upcoming-event', emoji: '📅', label: 'Upcoming Event', description: 'Events and webinars' },
+];
 
 export const CreatePostModal: React.FC<CreatePostModalProps> = ({
   isOpen,
@@ -46,8 +74,12 @@ export const CreatePostModal: React.FC<CreatePostModalProps> = ({
   onPublish,
   initialMode = 'photo',
   initialText,
+  contextLabel,
+  isCompanyPost = false,
 }) => {
   const [activeMode, setActiveMode] = useState<ComposerMode>(initialMode);
+  const [postHeading, setPostHeading] = useState('');
+  const [selectedAnnouncementId, setSelectedAnnouncementId] = useState<string>('');
   const [content, setContent] = useState('');
   
   // Photo & Video states
@@ -80,6 +112,16 @@ export const CreatePostModal: React.FC<CreatePostModalProps> = ({
     'Bootstrap & Cashflow',
     'Angel Syndicate',
   ]);
+  const [pollDurationPreset, setPollDurationPreset] = useState<string>('1w');
+  const [pollEndDate, setPollEndDate] = useState<string>(() => {
+    const d = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    return toLocalDateTimeInputValue(d).split('T')[0];
+  });
+  const [pollEndTime, setPollEndTime] = useState<string>(() => {
+    const d = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    return toLocalDateTimeInputValue(d).split('T')[1];
+  });
+  const [pollDurationError, setPollDurationError] = useState<string>('');
 
   // Code states
   const [codeLanguage, setCodeLanguage] = useState('TypeScript');
@@ -98,7 +140,7 @@ export function matchCoFounders(founderA: FounderProfile, founderB: FounderProfi
   // Sync mode and initial text on open
   useEffect(() => {
     if (isOpen && initialMode) {
-      setActiveMode(initialMode);
+      setActiveMode(initialMode === 'event' ? 'photo' : initialMode);
     }
     if (isOpen && initialText) {
       setContent(initialText);
@@ -175,12 +217,16 @@ export function matchCoFounders(founderA: FounderProfile, founderB: FounderProfi
     };
 
     if (activeMode === 'photo') {
-      postData.mediaUrl = mediaUrl || '/src/assets/images/post_workspace_minimal_1790534763053.jpg';
-      postData.mediaType = 'image';
+      if (mediaUrl) {
+        postData.mediaUrl = mediaUrl;
+        postData.mediaType = 'image';
+      }
     } else if (activeMode === 'video') {
-      const finalVideoUrl = videoFile?.url || videoUrlInput || mediaUrl || 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4';
-      postData.mediaUrl = finalVideoUrl;
-      postData.mediaType = 'video';
+      const finalVideoUrl = videoFile?.url || videoUrlInput || mediaUrl;
+      if (finalVideoUrl) {
+        postData.mediaUrl = finalVideoUrl;
+        postData.mediaType = 'video';
+      }
       postData.categoryTag = '🎬 Video Demo & Pitch';
     } else if (activeMode === 'article') {
       postData.title = articleTitle || 'The Architecture of Early Stage Pitching';
@@ -212,6 +258,18 @@ export function matchCoFounders(founderA: FounderProfile, founderB: FounderProfi
       postData.title = `📅 Event: ${eventData.title}`;
       postData.categoryTag = `🎙️ ${eventData.date} · ${eventData.time}`;
     } else if (activeMode === 'poll') {
+      const now = Date.now();
+      const parsed = new Date(`${pollEndDate}T${pollEndTime || '23:59'}`);
+      if (Number.isNaN(parsed.getTime()) || parsed.getTime() <= now) {
+        setPollDurationError('Please select a future end date and time.');
+        return;
+      }
+
+      const endsAtIso = parsed.toISOString();
+      const preset = POLL_DURATION_PRESETS.find((p) => p.id === pollDurationPreset);
+      const durationLabel = preset ? preset.label : `Ends ${formatPollEndDate(endsAtIso)}`;
+
+      setPollDurationError('');
       const cleanOptions = pollOptions.filter((opt) => opt.trim());
       const poll: PostPoll = {
         question: pollQuestion || 'Which fundraising strategy are you executing this quarter?',
@@ -220,7 +278,9 @@ export function matchCoFounders(founderA: FounderProfile, founderB: FounderProfi
           text: opt,
           votes: i === 0 ? 3 : 1,
         })),
-        totalVotes: cleanOptions.length * 2,
+        totalVotes: cleanOptions.reduce((acc, _, i) => acc + (i === 0 ? 3 : 1), 0),
+        durationLabel,
+        endsAt: endsAtIso,
       };
       postData.poll = poll;
       postData.title = `📊 Founder Poll: ${poll.question}`;
@@ -236,11 +296,28 @@ export function matchCoFounders(founderA: FounderProfile, founderB: FounderProfi
       postData.categoryTag = `💻 ${cdData.language} · Tech Prototype`;
     }
 
+    if (isCompanyPost) {
+      if (postHeading.trim()) {
+        postData.title = postHeading.trim();
+      }
+      const chosenAnnouncement = COMPANY_ANNOUNCEMENTS.find(
+        (item) => item.id === selectedAnnouncementId
+      );
+      if (chosenAnnouncement) {
+        postData.categoryTag = `${chosenAnnouncement.emoji} ${chosenAnnouncement.label}`;
+      }
+    }
+
     onPublish(postData);
 
     // Reset & close
+    setPostHeading('');
+    setSelectedAnnouncementId('');
     setContent('');
     setMediaUrl('');
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
     setVideoUrlInput('');
     setVideoFile(null);
     if (videoFileInputRef.current) {
@@ -250,6 +327,11 @@ export function matchCoFounders(founderA: FounderProfile, founderB: FounderProfi
     setJobTitle('');
     setEventTitle('');
     setPollQuestion('');
+    setPollDurationPreset('1w');
+    setPollDurationError('');
+    const nextDefaultEnd = toLocalDateTimeInputValue(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)).split('T');
+    setPollEndDate(nextDefaultEnd[0]);
+    setPollEndTime(nextDefaultEnd[1]);
     onClose();
   };
 
@@ -281,13 +363,12 @@ export function matchCoFounders(founderA: FounderProfile, founderB: FounderProfi
     { id: 'photo', label: 'Photo', icon: ImageIcon, accentColor: 'text-emerald-500' },
     { id: 'video', label: 'Video', icon: PlayCircle, accentColor: 'text-blue-500' },
     { id: 'article', label: 'Article', icon: FileText, accentColor: 'text-amber-500' },
-    { id: 'event', label: 'Event', icon: Calendar, accentColor: 'text-rose-500' },
     { id: 'poll', label: 'Poll', icon: BarChart2, accentColor: 'text-cyan-500' },
     { id: 'code', label: 'Code Demo', icon: Code2, accentColor: 'text-teal-500' },
   ];
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+  return createPortal(
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
       <div className="bg-white dark:bg-[#12161D] border border-slate-200 dark:border-neutral-800 rounded-3xl w-full max-w-xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-neutral-800">
@@ -295,10 +376,10 @@ export function matchCoFounders(founderA: FounderProfile, founderB: FounderProfi
             <Avatar src={currentUser.avatar} name={currentUser.name} size="sm" />
             <div>
               <h2 className="text-sm sm:text-base font-bold text-neutral-900 dark:text-white leading-tight">
-                Create {modesConfig.find((m) => m.id === activeMode)?.label} Pitch
+                Create {modesConfig.find((m) => m.id === activeMode)?.label} {contextLabel ? 'Post' : 'Pitch'}
               </h2>
               <p className="text-[11px] text-neutral-400">
-                Post publicly to your Pitchers network
+                {contextLabel || 'Post publicly to your Pitchers network'}
               </p>
             </div>
           </div>
@@ -335,6 +416,26 @@ export function matchCoFounders(founderA: FounderProfile, founderB: FounderProfi
 
         {/* Modal Scrollable Body */}
         <div className="p-5 overflow-y-auto space-y-4 flex-1">
+          {/* Company Post Heading Field */}
+          {isCompanyPost && (
+            <div>
+              <label
+                htmlFor="company-post-heading"
+                className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1.5"
+              >
+                Post Heading
+              </label>
+              <input
+                id="company-post-heading"
+                type="text"
+                value={postHeading}
+                onChange={(e) => setPostHeading(e.target.value)}
+                placeholder="Write a clear headline for your company post..."
+                className="w-full px-3.5 py-2.5 text-sm font-semibold bg-neutral-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-xl text-neutral-900 dark:text-white placeholder:text-neutral-400 placeholder:font-normal focus:outline-none focus:ring-1 focus:ring-[#FFC928]"
+              />
+            </div>
+          )}
+
           {/* Main thoughts textarea */}
           <textarea
             value={content}
@@ -391,19 +492,21 @@ export function matchCoFounders(founderA: FounderProfile, founderB: FounderProfi
                     <p className="text-[11px] text-neutral-400 mt-1">PNG, JPG, WebP up to 10MB</p>
                   </div>
 
-                  <div className="flex items-center gap-2 pt-1">
-                    <span className="text-[11px] text-neutral-400">Presets:</span>
-                    {samplePresets.map((preset) => (
-                      <button
-                        key={preset.label}
-                        type="button"
-                        onClick={() => setMediaUrl(preset.url)}
-                        className="px-2.5 py-1 rounded-lg text-[11px] border border-slate-200 dark:border-neutral-800 hover:border-[#FFC928] text-neutral-600 dark:text-neutral-400 cursor-pointer"
-                      >
-                        + {preset.label}
-                      </button>
-                    ))}
-                  </div>
+                  {!isCompanyPost && (
+                    <div className="flex items-center gap-2 pt-1">
+                      <span className="text-[11px] text-neutral-400">Presets:</span>
+                      {samplePresets.map((preset) => (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() => setMediaUrl(preset.url)}
+                          className="px-2.5 py-1 rounded-lg text-[11px] border border-slate-200 dark:border-neutral-800 hover:border-[#FFC928] text-neutral-600 dark:text-neutral-400 cursor-pointer"
+                        >
+                          + {preset.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -534,19 +637,21 @@ export function matchCoFounders(founderA: FounderProfile, founderB: FounderProfi
                   </div>
 
                   {/* Sample Video Presets */}
-                  <div className="flex items-center gap-2 pt-1 flex-wrap">
-                    <span className="text-[11px] text-neutral-400">Sample pitch demos:</span>
-                    {sampleVideoPresets.map((preset) => (
-                      <button
-                        key={preset.label}
-                        type="button"
-                        onClick={() => setVideoUrlInput(preset.url)}
-                        className="px-2.5 py-1 rounded-lg text-[11px] border border-slate-200 dark:border-neutral-800 hover:border-[#FFC928] text-neutral-600 dark:text-neutral-400 cursor-pointer transition-colors"
-                      >
-                        + {preset.label}
-                      </button>
-                    ))}
-                  </div>
+                  {!isCompanyPost && (
+                    <div className="flex items-center gap-2 pt-1 flex-wrap">
+                      <span className="text-[11px] text-neutral-400">Sample pitch demos:</span>
+                      {sampleVideoPresets.map((preset) => (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() => setVideoUrlInput(preset.url)}
+                          className="px-2.5 py-1 rounded-lg text-[11px] border border-slate-200 dark:border-neutral-800 hover:border-[#FFC928] text-neutral-600 dark:text-neutral-400 cursor-pointer transition-colors"
+                        >
+                          + {preset.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -789,6 +894,111 @@ export function matchCoFounders(founderA: FounderProfile, founderB: FounderProfi
                   </button>
                 )}
               </div>
+
+              {/* Poll Duration & End Time */}
+              <div className="space-y-3 pt-3 border-t border-slate-100 dark:border-neutral-800">
+                <div className="flex items-center justify-between">
+                  <label className="flex items-center gap-1.5 text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+                    <Clock className="w-3.5 h-3.5 text-[#B87A00] dark:text-[#FFC928]" />
+                    <span>Poll Duration</span>
+                  </label>
+                  <span className="text-[11px] text-neutral-400">
+                    {(() => {
+                      const parsed = new Date(`${pollEndDate}T${pollEndTime || '23:59'}`);
+                      if (Number.isNaN(parsed.getTime())) return 'Select end date & time';
+                      return `Ends ${formatPollEndDate(parsed.toISOString())}`;
+                    })()}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {POLL_DURATION_PRESETS.map((preset) => {
+                    const isSelected = pollDurationPreset === preset.id;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => {
+                          setPollDurationPreset(preset.id);
+                          const [d, t] = toLocalDateTimeInputValue(
+                            new Date(Date.now() + preset.hours * 60 * 60 * 1000)
+                          ).split('T');
+                          setPollEndDate(d);
+                          setPollEndTime(t);
+                          setPollDurationError('');
+                        }}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
+                          isSelected
+                            ? 'bg-[#FFC928] border-[#FFC928] text-neutral-950 shadow-2xs'
+                            : 'bg-neutral-50 dark:bg-neutral-900 border-slate-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300 hover:border-[#FFC928]/60'
+                        }`}
+                      >
+                        {preset.label}
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPollDurationPreset('custom');
+                      setPollDurationError('');
+                    }}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
+                      pollDurationPreset === 'custom'
+                        ? 'bg-[#FFC928] border-[#FFC928] text-neutral-950 shadow-2xs'
+                        : 'bg-neutral-50 dark:bg-neutral-900 border-slate-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300 hover:border-[#FFC928]/60'
+                    }`}
+                  >
+                    Custom
+                  </button>
+                </div>
+
+                {/* Always-visible End Date & End Time Fields */}
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label
+                      htmlFor="poll-end-date"
+                      className="block text-[11px] font-medium text-neutral-500 dark:text-neutral-400 mb-1"
+                    >
+                      Poll End Date
+                    </label>
+                    <input
+                      id="poll-end-date"
+                      type="date"
+                      value={pollEndDate}
+                      min={toLocalDateTimeInputValue(new Date()).split('T')[0]}
+                      onChange={(e) => {
+                        setPollEndDate(e.target.value);
+                        setPollDurationPreset('custom');
+                        setPollDurationError('');
+                      }}
+                      className="w-full px-3 py-2 text-xs bg-neutral-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-xl text-neutral-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#FFC928]"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="poll-end-time"
+                      className="block text-[11px] font-medium text-neutral-500 dark:text-neutral-400 mb-1"
+                    >
+                      Poll End Time
+                    </label>
+                    <input
+                      id="poll-end-time"
+                      type="time"
+                      value={pollEndTime}
+                      onChange={(e) => {
+                        setPollEndTime(e.target.value);
+                        setPollDurationPreset('custom');
+                        setPollDurationError('');
+                      }}
+                      className="w-full px-3 py-2 text-xs bg-neutral-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-xl text-neutral-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#FFC928]"
+                    />
+                  </div>
+                </div>
+                {pollDurationError && (
+                  <p className="text-[11px] font-medium text-red-500">{pollDurationError}</p>
+                )}
+              </div>
             </div>
           )}
 
@@ -846,6 +1056,65 @@ export function matchCoFounders(founderA: FounderProfile, founderB: FounderProfi
               </div>
             </div>
           )}
+
+          {/* Company Announcement Selector (Replaces Presets on Company Pages) */}
+          {isCompanyPost && (
+            <div className="space-y-2.5 pt-3 border-t border-slate-100 dark:border-neutral-800">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-semibold text-neutral-700 dark:text-neutral-300 flex items-center gap-1.5">
+                  <span>📢</span>
+                  <span>Announcement</span>
+                </label>
+                {selectedAnnouncementId ? (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedAnnouncementId('')}
+                    className="text-[11px] font-medium text-[#B87A00] dark:text-[#FFC928] hover:underline cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                ) : (
+                  <span className="text-[11px] text-neutral-400">Select a category</span>
+                )}
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {COMPANY_ANNOUNCEMENTS.map((item) => {
+                  const isSelected = selectedAnnouncementId === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      title={item.description}
+                      onClick={() =>
+                        setSelectedAnnouncementId(isSelected ? '' : item.id)
+                      }
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border transition-all cursor-pointer ${
+                        isSelected
+                          ? 'bg-[#FFC928] border-[#FFC928] text-neutral-950 shadow-2xs'
+                          : 'bg-neutral-50 dark:bg-neutral-900 border-slate-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:border-[#FFC928]/70'
+                      }`}
+                    >
+                      <span className="text-xs leading-none">{item.emoji}</span>
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {selectedAnnouncementId && (() => {
+                const activeItem = COMPANY_ANNOUNCEMENTS.find(
+                  (a) => a.id === selectedAnnouncementId
+                );
+                if (!activeItem) return null;
+                return (
+                  <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                    {activeItem.emoji} <strong className="text-neutral-700 dark:text-neutral-200">{activeItem.label}</strong> — {activeItem.description}
+                  </p>
+                );
+              })()}
+            </div>
+          )}
         </div>
 
         {/* Footer */}
@@ -862,10 +1131,13 @@ export function matchCoFounders(founderA: FounderProfile, founderB: FounderProfi
             className="px-5 py-2 rounded-xl text-xs font-bold bg-[#FFC928] hover:bg-[#F0BC1F] text-neutral-950 shadow-xs transition-all active:scale-95 cursor-pointer flex items-center gap-1.5"
           >
             <Sparkles className="w-3.5 h-3.5" />
-            <span>Publish {modesConfig.find((m) => m.id === activeMode)?.label} Pitch</span>
+            <span>
+              Publish {modesConfig.find((m) => m.id === activeMode)?.label} {contextLabel ? 'Post' : 'Pitch'}
+            </span>
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

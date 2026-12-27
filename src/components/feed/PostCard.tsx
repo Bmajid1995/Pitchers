@@ -30,12 +30,14 @@ import {
   X,
   Image as ImageIcon,
   ZoomIn,
-  Maximize2
+  Maximize2,
+  ArrowRight
 } from 'lucide-react';
-import { Post, User, Comment, CommentReply } from '../../types';
+import { Post, User, Comment, CommentReply, RepostSnapshot } from '../../types';
 import { MOCK_USERS } from '../../data/mockData';
 import { Avatar } from '../common/Avatar';
 import { ReportPostModal } from './ReportPostModal';
+import { getPollTimeStatus } from '../../utils/pollUtils';
 
 interface PostCardProps {
   post: Post;
@@ -48,6 +50,8 @@ interface PostCardProps {
   onDelete?: (postId: string) => void;
   onAuthorClick?: (user: User) => void;
   onHashtagClick?: (tag: string) => void;
+  onOpenJob?: (source: Post | RepostSnapshot) => void;
+  onOpenEvent?: (source: Post | RepostSnapshot) => void;
   onToast?: (msg: string) => void;
   availableUsers?: User[];
 }
@@ -63,6 +67,8 @@ export const PostCard: React.FC<PostCardProps> = ({
   onDelete,
   onAuthorClick,
   onHashtagClick,
+  onOpenJob,
+  onOpenEvent,
   onToast,
   availableUsers,
 }) => {
@@ -152,7 +158,8 @@ export const PostCard: React.FC<PostCardProps> = ({
   };
 
   const handleVotePoll = (optionId: string) => {
-    if (votedOptionId) return;
+    const status = getPollTimeStatus(post.poll?.endsAt, post.poll?.durationLabel);
+    if (votedOptionId || status?.isExpired) return;
     setVotedOptionId(optionId);
     setPollVotes((prev) => ({
       ...prev,
@@ -592,7 +599,7 @@ export const PostCard: React.FC<PostCardProps> = ({
                   className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors text-left font-medium cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5 text-red-500" />
-                  <span>Delete post</span>
+                  <span>Deal Post</span>
                 </button>
               ) : (
                 <>
@@ -655,71 +662,92 @@ export const PostCard: React.FC<PostCardProps> = ({
       {/* POLL ATTACHMENT */}
       {post.poll && (
         <div className="mb-4 p-4 rounded-2xl border border-slate-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/50 space-y-3">
-          <div className="flex items-center justify-between text-xs text-neutral-500">
-            <span className="flex items-center gap-1.5 font-semibold text-[#B87A00] dark:text-[#FFC928]">
-              <BarChart2 className="w-3.5 h-3.5" />
-              <span>Community Poll</span>
-            </span>
-            <span>
-              {Object.values(pollVotes).reduce((a, b) => a + b, 0)} votes
-            </span>
-          </div>
-
-          <h4 className="text-sm font-bold text-neutral-900 dark:text-white">
-            {post.poll.question}
-          </h4>
-
-          <div className="space-y-2 pt-1">
-            {(() => {
-              const total = Math.max(1, Object.values(pollVotes).reduce((a, b) => a + b, 0));
-              return post.poll.options.map((option) => {
-                const votes = pollVotes[option.id] || 0;
-                const percent = Math.round((votes / total) * 100);
-                const isSelected = votedOptionId === option.id;
-
-                return (
-                  <button
-                    key={option.id}
-                    type="button"
-                    onClick={() => handleVotePoll(option.id)}
-                    disabled={Boolean(votedOptionId)}
-                    className={`relative w-full text-left p-3 rounded-xl border text-xs transition-all overflow-hidden ${
-                      isSelected
-                        ? 'border-[#FFC928] bg-[#FFC928]/10'
-                        : 'border-slate-200 dark:border-neutral-700 bg-white dark:bg-[#12161D] hover:border-neutral-400'
-                    }`}
-                  >
-                    {/* Progress bar fill if voted */}
-                    {votedOptionId && (
-                      <div
-                        className="absolute inset-y-0 left-0 bg-[#FFC928]/25 dark:bg-[#FFC928]/20 transition-all duration-500"
-                        style={{ width: `${percent}%` }}
-                      />
+          {(() => {
+            const total = Math.max(1, Object.values(pollVotes).reduce((a, b) => a + b, 0));
+            const totalCount = Object.values(pollVotes).reduce((a, b) => a + b, 0);
+            const timeStatus = getPollTimeStatus(post.poll.endsAt, post.poll.durationLabel);
+            const isExpired = Boolean(timeStatus?.isExpired);
+            const showResults = Boolean(votedOptionId) || isExpired;
+            return (
+              <>
+                <div className="flex items-center justify-between gap-2 text-xs text-neutral-500">
+                  <span className="flex items-center gap-1.5 font-semibold text-[#B87A00] dark:text-[#FFC928]">
+                    <BarChart2 className="w-3.5 h-3.5" />
+                    <span>Community Poll</span>
+                  </span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {timeStatus && (
+                      <span
+                        className={`inline-flex items-center gap-1 font-medium ${
+                          isExpired ? 'text-red-500 dark:text-red-400' : 'text-neutral-500 dark:text-neutral-400'
+                        }`}
+                      >
+                        <Clock className="w-3 h-3" />
+                        <span>{timeStatus.label}</span>
+                      </span>
                     )}
+                    {timeStatus && <span className="text-neutral-300 dark:text-neutral-700">·</span>}
+                    <span className="tabular-nums">{totalCount} votes</span>
+                  </div>
+                </div>
 
-                    <div className="relative flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <span className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center ${
-                          isSelected ? 'border-[#FFC928] bg-[#FFC928]' : 'border-neutral-400'
-                        }`}>
-                          {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-neutral-950" />}
-                        </span>
-                        <span className="font-semibold text-neutral-900 dark:text-white">
-                          {option.text}
-                        </span>
-                      </div>
+                <h4 className="text-sm font-bold text-neutral-900 dark:text-white">
+                  {post.poll.question}
+                </h4>
 
-                      {votedOptionId && (
-                        <span className="font-bold text-neutral-600 dark:text-neutral-300 tabular-nums">
-                          {percent}%
-                        </span>
-                      )}
-                    </div>
-                  </button>
-                );
-              });
-            })()}
-          </div>
+                <div className="space-y-2 pt-1">
+                  {post.poll.options.map((option) => {
+                    const votes = pollVotes[option.id] || 0;
+                    const percent = Math.round((votes / total) * 100);
+                    const isSelected = votedOptionId === option.id;
+
+                    return (
+                      <button
+                        key={option.id}
+                        type="button"
+                        onClick={() => handleVotePoll(option.id)}
+                        disabled={showResults}
+                        className={`relative w-full text-left p-3 rounded-xl border text-xs transition-all overflow-hidden ${
+                          isSelected
+                            ? 'border-[#FFC928] bg-[#FFC928]/10'
+                            : 'border-slate-200 dark:border-neutral-700 bg-white dark:bg-[#12161D] hover:border-neutral-400'
+                        } ${showResults ? 'cursor-default' : 'cursor-pointer'}`}
+                      >
+                        {/* Progress bar fill if voted or ended */}
+                        {showResults && (
+                          <div
+                            className="absolute inset-y-0 left-0 bg-[#FFC928]/25 dark:bg-[#FFC928]/20 transition-all duration-500"
+                            style={{ width: `${percent}%` }}
+                          />
+                        )}
+
+                        <div className="relative flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center ${
+                                isSelected ? 'border-[#FFC928] bg-[#FFC928]' : 'border-neutral-400'
+                              }`}
+                            >
+                              {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-neutral-950" />}
+                            </span>
+                            <span className="font-semibold text-neutral-900 dark:text-white">
+                              {option.text}
+                            </span>
+                          </div>
+
+                          {showResults && (
+                            <span className="font-bold text-neutral-600 dark:text-neutral-300 tabular-nums">
+                              {percent}%
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            );
+          })()}
         </div>
       )}
 
@@ -884,108 +912,170 @@ export const PostCard: React.FC<PostCardProps> = ({
       )}
 
       {/* Embedded Original Post (for Reposts / Quote Reposts) */}
-      {post.repostedPost && (
-        <div className="mb-4 rounded-2xl border border-slate-200/90 dark:border-neutral-700/80 bg-neutral-50/60 dark:bg-neutral-900/50 p-4 space-y-2.5">
-          <button
-            type="button"
-            onClick={() => onAuthorClick?.(post.repostedPost!.author)}
-            className="flex items-center gap-2.5 text-left group focus:outline-none cursor-pointer w-full"
+      {post.repostedPost && (() => {
+        const repost = post.repostedPost;
+        const canOpenJob = Boolean(repost.jobData && onOpenJob);
+        const canOpenEvent = Boolean(repost.eventData && onOpenEvent);
+        const isClickableRepost = canOpenJob || canOpenEvent;
+
+        const handleOpenRepostTarget = () => {
+          if (canOpenJob) {
+            onOpenJob?.(repost);
+          } else if (canOpenEvent) {
+            onOpenEvent?.(repost);
+          }
+        };
+
+        return (
+          <div
+            role={isClickableRepost ? 'button' : undefined}
+            tabIndex={isClickableRepost ? 0 : undefined}
+            onClick={isClickableRepost ? handleOpenRepostTarget : undefined}
+            onKeyDown={
+              isClickableRepost
+                ? (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleOpenRepostTarget();
+                    }
+                  }
+                : undefined
+            }
+            className={`mb-4 rounded-2xl border border-slate-200/90 dark:border-neutral-700/80 bg-neutral-50/60 dark:bg-neutral-900/50 p-4 space-y-2.5 transition-all ${
+              isClickableRepost
+                ? 'cursor-pointer hover:border-[#FFC928] dark:hover:border-[#FFC928]/70 hover:bg-amber-50/30 dark:hover:bg-neutral-800/60 focus:outline-none focus:ring-2 focus:ring-[#FFC928]/60 group/repost'
+                : ''
+            }`}
           >
-            <Avatar
-              src={post.repostedPost.author.avatar}
-              name={post.repostedPost.author.name}
-              size="sm"
-              className="w-8 h-8 rounded-full object-cover shrink-0"
-            />
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="font-bold text-xs sm:text-[13px] text-neutral-900 dark:text-white group-hover:underline truncate">
-                  {post.repostedPost.author.name}
-                </span>
-                {post.repostedPost.author.isVerified && (
-                  <span className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-neutral-950 dark:bg-white text-white dark:text-neutral-950 shrink-0">
-                    <Check className="w-2 h-2 stroke-[3]" />
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onAuthorClick?.(repost.author);
+              }}
+              className="flex items-center gap-2.5 text-left group focus:outline-none cursor-pointer w-full"
+            >
+              <Avatar
+                src={repost.author.avatar}
+                name={repost.author.name}
+                size="sm"
+                className="w-8 h-8 rounded-full object-cover shrink-0"
+              />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="font-bold text-xs sm:text-[13px] text-neutral-900 dark:text-white group-hover:underline truncate">
+                    {repost.author.name}
+                  </span>
+                  {repost.author.isVerified && (
+                    <span className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-neutral-950 dark:bg-white text-white dark:text-neutral-950 shrink-0">
+                      <Check className="w-2 h-2 stroke-[3]" />
+                    </span>
+                  )}
+                  <span className="text-[11px] text-neutral-400">·</span>
+                  <span className="text-[11px] text-neutral-400 tabular-nums">
+                    {repost.createdAt}
+                  </span>
+                </div>
+                {repost.author.role && (
+                  <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
+                    {repost.author.role}
+                  </p>
+                )}
+              </div>
+            </button>
+
+            {repost.title && (
+              <h4
+                className={`font-bold text-sm sm:text-[15px] text-neutral-900 dark:text-white leading-snug ${
+                  isClickableRepost ? 'group-hover/repost:text-[#B87A00] dark:group-hover/repost:text-[#FFC928] transition-colors' : ''
+                }`}
+              >
+                {repost.title}
+              </h4>
+            )}
+
+            {repost.categoryTag && (
+              <span className="inline-block px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-800 dark:text-amber-300 text-[10px] font-semibold">
+                {repost.categoryTag}
+              </span>
+            )}
+
+            <p className="text-xs sm:text-[13px] text-neutral-700 dark:text-neutral-300 leading-relaxed whitespace-pre-line">
+              {repost.content}
+            </p>
+
+            {repost.jobData && (
+              <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 group-hover/repost:border-[#FFC928]/80 transition-colors">
+                <div className="flex items-center gap-2 min-w-0 text-xs font-semibold text-neutral-800 dark:text-neutral-200">
+                  <Briefcase className="w-3.5 h-3.5 text-[#D99B00] dark:text-[#FFC928] shrink-0" />
+                  <span className="truncate">
+                    {repost.jobData.title} · {repost.jobData.company}
+                  </span>
+                </div>
+                {canOpenJob && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#B87A00] dark:text-[#FFC928] shrink-0">
+                    <span>View job</span>
+                    <ArrowRight className="w-3 h-3 transition-transform group-hover/repost:translate-x-0.5" />
                   </span>
                 )}
-                <span className="text-[11px] text-neutral-400">·</span>
-                <span className="text-[11px] text-neutral-400 tabular-nums">
-                  {post.repostedPost.createdAt}
-                </span>
               </div>
-              {post.repostedPost.author.role && (
-                <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
-                  {post.repostedPost.author.role}
-                </p>
-              )}
-            </div>
-          </button>
+            )}
 
-          {post.repostedPost.title && (
-            <h4 className="font-bold text-sm sm:text-[15px] text-neutral-900 dark:text-white leading-snug">
-              {post.repostedPost.title}
-            </h4>
-          )}
-
-          {post.repostedPost.categoryTag && (
-            <span className="inline-block px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-800 dark:text-amber-300 text-[10px] font-semibold">
-              {post.repostedPost.categoryTag}
-            </span>
-          )}
-
-          <p className="text-xs sm:text-[13px] text-neutral-700 dark:text-neutral-300 leading-relaxed whitespace-pre-line">
-            {post.repostedPost.content}
-          </p>
-
-          {post.repostedPost.jobData && (
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 text-xs font-semibold text-neutral-800 dark:text-neutral-200">
-              <Briefcase className="w-3.5 h-3.5 text-[#D99B00] dark:text-[#FFC928]" />
-              <span>{post.repostedPost.jobData.title} · {post.repostedPost.jobData.company}</span>
-            </div>
-          )}
-
-          {post.repostedPost.eventData && (
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 text-xs font-semibold text-neutral-800 dark:text-neutral-200">
-              <Calendar className="w-3.5 h-3.5 text-[#D99B00] dark:text-[#FFC928]" />
-              <span>{post.repostedPost.eventData.date} · {post.repostedPost.eventData.location}</span>
-            </div>
-          )}
-
-          {post.repostedPost.codeData && (
-            <div className="rounded-xl overflow-hidden border border-slate-200 dark:border-neutral-800 bg-[#0C1017]">
-              <div className="px-3 py-1.5 bg-[#161B22] border-b border-neutral-800 flex items-center gap-1.5 text-[11px] font-mono text-neutral-300">
-                <Code2 className="w-3.5 h-3.5 text-emerald-400" />
-                <span>{post.repostedPost.codeData.filename || post.repostedPost.codeData.language}</span>
+            {repost.eventData && (
+              <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 group-hover/repost:border-[#FFC928]/80 transition-colors">
+                <div className="flex items-center gap-2 min-w-0 text-xs font-semibold text-neutral-800 dark:text-neutral-200">
+                  <Calendar className="w-3.5 h-3.5 text-[#D99B00] dark:text-[#FFC928] shrink-0" />
+                  <span className="truncate">
+                    {repost.eventData.date} · {repost.eventData.location}
+                  </span>
+                </div>
+                {canOpenEvent && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#B87A00] dark:text-[#FFC928] shrink-0">
+                    <span>View event</span>
+                    <ArrowRight className="w-3 h-3 transition-transform group-hover/repost:translate-x-0.5" />
+                  </span>
+                )}
               </div>
-              <pre className="p-3 font-mono text-[11px] overflow-x-auto text-emerald-300 leading-relaxed max-h-40">
-                <code>{post.repostedPost.codeData.code}</code>
-              </pre>
-            </div>
-          )}
+            )}
 
-          {post.repostedPost.mediaUrl && (
-            post.repostedPost.mediaType === 'video' ||
-            post.repostedPost.mediaUrl.match(/\.(mp4|webm|mov|ogg)($|\?)/i) ? (
-              <video
-                src={post.repostedPost.mediaUrl}
-                controls
-                playsInline
-                preload="metadata"
-                className="w-full max-h-80 bg-black rounded-xl object-contain"
-              />
-            ) : (
-              <div className="rounded-xl overflow-hidden border border-slate-200/80 dark:border-neutral-800">
-                <img
-                  src={post.repostedPost.mediaUrl}
-                  alt="Reposted media"
-                  referrerPolicy="no-referrer"
-                  loading="lazy"
-                  className="w-full max-h-80 object-cover"
+            {repost.codeData && (
+              <div className="rounded-xl overflow-hidden border border-slate-200 dark:border-neutral-800 bg-[#0C1017]">
+                <div className="px-3 py-1.5 bg-[#161B22] border-b border-neutral-800 flex items-center gap-1.5 text-[11px] font-mono text-neutral-300">
+                  <Code2 className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>{repost.codeData.filename || repost.codeData.language}</span>
+                </div>
+                <pre className="p-3 font-mono text-[11px] overflow-x-auto text-emerald-300 leading-relaxed max-h-40">
+                  <code>{repost.codeData.code}</code>
+                </pre>
+              </div>
+            )}
+
+            {repost.mediaUrl && (
+              repost.mediaType === 'video' ||
+              repost.mediaUrl.match(/\.(mp4|webm|mov|ogg)($|\?)/i) ? (
+                <video
+                  src={repost.mediaUrl}
+                  controls
+                  playsInline
+                  preload="metadata"
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-full max-h-80 bg-black rounded-xl object-contain"
                 />
-              </div>
-            )
-          )}
-        </div>
-      )}
+              ) : (
+                <div className="rounded-xl overflow-hidden border border-slate-200/80 dark:border-neutral-800">
+                  <img
+                    src={repost.mediaUrl}
+                    alt="Reposted media"
+                    referrerPolicy="no-referrer"
+                    loading="lazy"
+                    className="w-full max-h-80 object-cover"
+                  />
+                </div>
+              )
+            )}
+          </div>
+        );
+      })()}
 
       {/* Views count info if present */}
       {post.views && (
@@ -1545,7 +1635,7 @@ export const PostCard: React.FC<PostCardProps> = ({
               </div>
               <div>
                 <h3 className="text-sm sm:text-base font-bold text-neutral-900 dark:text-white leading-tight">
-                  Delete Pitch?
+                  Deal Post?
                 </h3>
                 <p className="text-[11px] text-neutral-400">
                   This action cannot be undone.

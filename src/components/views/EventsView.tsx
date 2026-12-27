@@ -123,7 +123,7 @@ export const EventsView: React.FC<EventsViewProps> = ({
         })}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="space-y-3">
         {filteredEvents.map((evt) => {
           return (
             <div
@@ -137,55 +137,26 @@ export const EventsView: React.FC<EventsViewProps> = ({
                   setSelectedEventId(evt.id);
                 }
               }}
-              className="group bg-white dark:bg-[#12161D] border border-slate-200/90 dark:border-neutral-800 rounded-2xl p-5 shadow-xs hover:border-[#FFC928]/70 dark:hover:border-[#FFC928]/50 hover:shadow-sm transition-all flex flex-col justify-between space-y-4 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#FFC928]/40"
+              className="group bg-white dark:bg-[#12161D] border border-slate-200/90 dark:border-neutral-800 rounded-2xl p-4 sm:p-5 shadow-xs hover:border-[#FFC928]/70 dark:hover:border-[#FFC928]/50 hover:shadow-sm transition-all space-y-3 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#FFC928]/40"
             >
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-[#B87A00] dark:text-[#FFC928]">
-                    {evt.category}
-                  </span>
-                  <span className="text-[11px] text-neutral-400">
-                    {evt.isVirtual ? '🌐 Virtual stream' : '📍 In-person event'}
-                  </span>
-                </div>
-
-                <h3 className="text-base font-bold text-neutral-900 dark:text-white leading-snug group-hover:text-[#B87A00] dark:group-hover:text-[#FFC928] transition-colors">
-                  {evt.title}
-                </h3>
-
-                <p className="text-xs text-neutral-600 dark:text-neutral-300 leading-relaxed line-clamp-3">
-                  {evt.description}
-                </p>
-
-                <div className="space-y-1.5 pt-2 text-xs text-neutral-500">
-                  <div className="flex items-center gap-2">
-                    <Calendar className="w-3.5 h-3.5 text-neutral-400" />
-                    <span>{evt.date}</span>
+              {/* Top Row: Title + Category + Actions */}
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#FFC928]/15 text-[#B87A00] dark:text-[#FFC928]">
+                      {evt.category}
+                    </span>
+                    <span className="text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
+                      {evt.isVirtual ? '🌐 Virtual stream' : '📍 In-person event'}
+                    </span>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Clock className="w-3.5 h-3.5 text-neutral-400" />
-                    <span>{evt.time}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <MapPin className="w-3.5 h-3.5 text-neutral-400" />
-                    <span className="truncate">{evt.location}</span>
-                  </div>
+
+                  <h3 className="text-base font-bold text-neutral-900 dark:text-white leading-snug group-hover:text-[#B87A00] dark:group-hover:text-[#FFC928] transition-colors">
+                    {evt.title}
+                  </h3>
                 </div>
 
-                <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#B87A00] dark:text-[#FFC928] opacity-85 group-hover:opacity-100 pt-1">
-                  <span>View details</span>
-                  <ArrowRight className="w-3 h-3 transition-transform group-hover:translate-x-0.5" />
-                </div>
-              </div>
-
-              {/* Footer */}
-              <div className="pt-3 border-t border-slate-100 dark:border-neutral-800 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-xs text-neutral-500">
-                  <Users className="w-3.5 h-3.5" />
-                  <span className="tabular-nums font-medium">{evt.attendeesCount} attending</span>
-                </div>
-
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 shrink-0 self-start">
                   <button
                     type="button"
                     onClick={(e) => {
@@ -205,7 +176,7 @@ export const EventsView: React.FC<EventsViewProps> = ({
                       e.stopPropagation();
                       onToggleAttend(evt.id);
                     }}
-                    className={`px-4 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer ${
+                    className={`px-4 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer whitespace-nowrap ${
                       evt.isAttending
                         ? 'bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300'
                         : 'bg-[#FFC928] hover:bg-[#F0BC1F] text-neutral-950 shadow-xs'
@@ -221,6 +192,38 @@ export const EventsView: React.FC<EventsViewProps> = ({
                     )}
                   </button>
                 </div>
+              </div>
+
+              {/* Description */}
+              <p className="text-xs text-neutral-600 dark:text-neutral-300 leading-relaxed line-clamp-2">
+                {evt.description}
+              </p>
+
+              {/* Bottom Horizontal Metadata Row */}
+              <div className="pt-2.5 border-t border-slate-100 dark:border-neutral-800/80 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-neutral-500 dark:text-neutral-400">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 min-w-0">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Calendar className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
+                    <span>{evt.date}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Clock className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
+                    <span>{evt.time}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 min-w-0">
+                    <MapPin className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
+                    <span className="truncate max-w-[260px]">{evt.location}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 tabular-nums font-medium">
+                    <Users className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
+                    <span>{evt.attendeesCount} attending</span>
+                  </span>
+                </div>
+
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#B87A00] dark:text-[#FFC928] opacity-85 group-hover:opacity-100 shrink-0">
+                  <span>View details</span>
+                  <ArrowRight className="w-3 h-3 transition-transform group-hover:translate-x-0.5" />
+                </span>
               </div>
             </div>
           );

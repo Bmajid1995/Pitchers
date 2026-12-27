@@ -60,20 +60,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   return (
     <aside className="w-[230px] shrink-0 sticky top-14 h-[calc(100vh-3.5rem)] hidden md:flex flex-col justify-between py-5 px-3.5 bg-[#111216] border-r border-neutral-800/80 text-neutral-300 select-none z-20 overflow-y-auto no-scrollbar">
       <div className="space-y-4">
-        {/* Brand Header */}
-        <button
-          type="button"
-          onClick={() => onSelectView('home')}
-          className="flex items-center gap-2.5 px-2 focus:outline-none group cursor-pointer"
-        >
-          <div className="w-8 h-8 rounded-lg bg-[#FFC928] text-neutral-950 font-bold flex items-center justify-center text-sm font-serif shadow-xs transition-transform group-hover:scale-105">
-            Pi
-          </div>
-          <span className="font-serif italic text-xl font-bold tracking-tight text-white">
-            Pitchers.
-          </span>
-        </button>
-
         {/* Primary Navigation */}
         <nav className="space-y-1">
           {navItems.map((item) => {

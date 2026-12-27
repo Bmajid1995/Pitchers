@@ -41,11 +41,12 @@ interface CreateStartupPageProps {
   onLikePost?: (postId: string) => void;
   onBookmarkPost?: (postId: string) => void;
   onRepost?: (postId: string) => void;
-  onAddComment?: (postId: string, text: string, replyToCommentId?: string, replyToUser?: string, imageUrl?: string) => void;
+  onAddComment?: (postId: string, text: string, replyToCommentId?: string, replyToUser?: string, imageUrl?: string, authorOverride?: User) => void;
   onSharePost?: (post: Post) => void;
   onDeletePost?: (postId: string) => void;
   onAuthorClick?: (user: User) => void;
   onHashtagClick?: (tag: string) => void;
+  onSendCandidateMessage?: (recipient: User, subject: string, body: string) => void;
 }
 
 // ----------------------------------------------------
@@ -162,6 +163,7 @@ export const CreateStartupPage: React.FC<CreateStartupPageProps> = ({
   onDeletePost,
   onAuthorClick,
   onHashtagClick,
+  onSendCandidateMessage,
 }) => {
   // Option selection: null means the user is on the 3-option chooser view
   const [selectedKind, setSelectedKind] = useState<VentureKind | null>(null);
@@ -352,6 +354,7 @@ export const CreateStartupPage: React.FC<CreateStartupPageProps> = ({
         onDeletePost={onDeletePost}
         onAuthorClick={onAuthorClick}
         onHashtagClick={onHashtagClick}
+        onSendCandidateMessage={onSendCandidateMessage}
       />
     );
   }

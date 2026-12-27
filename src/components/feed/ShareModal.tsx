@@ -20,14 +20,16 @@ interface ShareModalProps {
   post: Post | null;
   isOpen: boolean;
   onClose: () => void;
-  onShareToMessages?: (post: Post) => void;
-  onRepost?: (postId: string) => void;
+  onShareToMessages?: (post: Post, comment?: string) => void;
+  onRepost?: (postId: string, comment?: string) => void;
   onToast?: (msg: string) => void;
   modalTitle?: string;
   modalSubtitle?: string;
   customUrl?: string;
   linkLabel?: string;
   repostLabel?: string;
+  showCommentBox?: boolean;
+  commentPlaceholder?: string;
 }
 
 export const ShareModal: React.FC<ShareModalProps> = ({
@@ -42,9 +44,12 @@ export const ShareModal: React.FC<ShareModalProps> = ({
   customUrl,
   linkLabel = 'Direct Post Link',
   repostLabel = 'Repost Pitch',
+  showCommentBox = false,
+  commentPlaceholder = 'Add a comment or personal note...',
 }) => {
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedEmbed, setCopiedEmbed] = useState(false);
+  const [shareComment, setShareComment] = useState('');
 
   // Close on Escape key
   useEffect(() => {
@@ -67,6 +72,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
       document.body.style.overflow = '';
       setCopiedLink(false);
       setCopiedEmbed(false);
+      setShareComment('');
     }
     return () => {
       document.documentElement.style.overflow = '';
@@ -81,9 +87,13 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     ? `${post.title} on Pitchers`
     : `Pitch by ${post.author.name} on Pitchers`;
   const shareSummary = post.content.length > 120 ? `${post.content.slice(0, 115)}...` : post.content;
-  const fullShareText = post.title
+  const trimmedComment = shareComment.trim();
+  const baseShareText = post.title
     ? `${post.title} — "${shareSummary}" on Pitchers`
     : `"${shareSummary}" — @${post.author.handle} on Pitchers`;
+  const fullShareText = trimmedComment
+    ? `${trimmedComment}\n\n${baseShareText}`
+    : baseShareText;
 
   const encodedUrl = encodeURIComponent(shareUrl);
   const encodedText = encodeURIComponent(fullShareText);
@@ -257,7 +267,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
       onClick={onClose}
     >
       <div 
-        className="bg-white dark:bg-[#12161D] border border-slate-200 dark:border-neutral-800 rounded-3xl w-full max-w-lg shadow-2xl p-5 sm:p-6 space-y-4.5 animate-in zoom-in-95 duration-200 overflow-hidden"
+        className="bg-white dark:bg-[#12161D] border border-slate-200 dark:border-neutral-800 rounded-3xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl p-5 sm:p-6 space-y-4 animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -303,6 +313,32 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             {post.content}
           </p>
         </div>
+
+        {/* Optional Comment Box */}
+        {showCommentBox && (
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <label
+                htmlFor="share-modal-comment"
+                className="text-xs font-semibold text-neutral-700 dark:text-neutral-300"
+              >
+                Add a comment <span className="font-normal text-neutral-400">(optional)</span>
+              </label>
+              <span className="text-[10px] text-neutral-400 tabular-nums">
+                {shareComment.length}/280
+              </span>
+            </div>
+            <textarea
+              id="share-modal-comment"
+              rows={2}
+              maxLength={280}
+              value={shareComment}
+              onChange={(e) => setShareComment(e.target.value)}
+              placeholder={commentPlaceholder}
+              className="w-full px-3.5 py-2.5 text-xs bg-neutral-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-2xl text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:ring-1 focus:ring-[#FFC928] focus:border-[#FFC928] resize-none leading-relaxed"
+            />
+          </div>
+        )}
 
         {/* Social Media Sharing Section */}
         <div className="space-y-2">
@@ -359,7 +395,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             <button
               type="button"
               onClick={() => {
-                onShareToMessages(post);
+                onShareToMessages(post, trimmedComment || undefined);
                 onClose();
               }}
               className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl border border-slate-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-800/60 text-xs font-semibold text-neutral-800 dark:text-neutral-200 transition-colors cursor-pointer"
@@ -377,13 +413,13 @@ export const ShareModal: React.FC<ShareModalProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  onRepost(post.id);
+                  onRepost(post.id, trimmedComment || undefined);
                   onClose();
                 }}
                 className="flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-slate-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-800/60 text-xs font-semibold text-neutral-700 dark:text-neutral-300 transition-colors cursor-pointer"
               >
                 <Repeat2 className="w-3.5 h-3.5 text-emerald-500" />
-                <span>{repostLabel}</span>
+                <span>{trimmedComment ? `${repostLabel} with Comment` : repostLabel}</span>
               </button>
             )}
 

@@ -34,7 +34,9 @@ import {
   Camera,
   Mail,
   Layers,
-  Upload
+  Upload,
+  AtSign,
+  Copy
 } from 'lucide-react';
 import { Project, User, Job, Post, ComposerMode } from '../../types';
 import { StartupsSidebarWidget } from '../sidebar/StartupsSidebarWidget';
@@ -42,6 +44,23 @@ import { PostCard } from '../feed/PostCard';
 import { CreatePostModal } from '../feed/CreatePostModal';
 import { CompanyEventsTab } from './CompanyEventsTab';
 import { CompanySettingsTab } from './CompanySettingsTab';
+import { CompanyPostJobModal, CompanyJobPayload } from './CompanyPostJobModal';
+import {
+  CompanyJobApplicant,
+  CompanyJobRecord,
+  CandidateStage,
+  CompanyJobApplicantsView,
+  MessageCandidateModal,
+  loadCompanyJobs,
+  saveCompanyJobs,
+} from './CompanyJobsApplicantsSection';
+import {
+  CompanyMailTab,
+  CompanyMailThread,
+  formatApplicationSubject,
+  loadCompanyMailThreads,
+  saveCompanyMailThreads,
+} from './CompanyMailTab';
 
 interface CompanyPageAdminViewProps {
   project: Project;
@@ -61,11 +80,12 @@ interface CompanyPageAdminViewProps {
   onLikePost?: (postId: string) => void;
   onBookmarkPost?: (postId: string) => void;
   onRepost?: (postId: string) => void;
-  onAddComment?: (postId: string, text: string, replyToCommentId?: string, replyToUser?: string, imageUrl?: string) => void;
+  onAddComment?: (postId: string, text: string, replyToCommentId?: string, replyToUser?: string, imageUrl?: string, authorOverride?: User) => void;
   onSharePost?: (post: Post) => void;
   onDeletePost?: (postId: string) => void;
   onAuthorClick?: (user: User) => void;
   onHashtagClick?: (tag: string) => void;
+  onSendCandidateMessage?: (recipient: User, subject: string, body: string) => void;
 }
 
 export type CompanyAdminTab = 
@@ -74,6 +94,7 @@ export type CompanyAdminTab =
   | 'activity' 
   | 'edit-page' 
   | 'jobs' 
+  | 'mail'
   | 'events' 
   | 'settings';
 
@@ -100,6 +121,7 @@ export const CompanyPageAdminView: React.FC<CompanyPageAdminViewProps> = ({
   onDeletePost,
   onAuthorClick,
   onHashtagClick,
+  onSendCandidateMessage,
 }) => {
   const [project, setProject] = useState<Project>(initialProject);
   const [activeTab, setActiveTab] = useState<CompanyAdminTab>('dashboard');
@@ -131,6 +153,107 @@ export const CompanyPageAdminView: React.FC<CompanyPageAdminViewProps> = ({
       );
     });
   }, [posts, project.title, project.slug]);
+
+  const primaryMentionHandle = React.useMemo(() => {
+    const cleanSlug = (project.slug || '').trim().replace(/^@/, '');
+    if (cleanSlug) return cleanSlug;
+    return project.title
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'company';
+  }, [project.slug, project.title]);
+
+  const companyMentionData = React.useMemo(() => {
+    const rawTitle = project.title.trim();
+    const rawSlug = (project.slug || '').trim().replace(/^@/, '');
+    const lowerTitle = rawTitle.toLowerCase();
+    const compactTitle = lowerTitle.replace(/[^a-z0-9]+/g, '');
+    const hyphenTitle = lowerTitle.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const underscoreTitle = lowerTitle.replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+
+    const variants = Array.from(
+      new Set(
+        [rawSlug.toLowerCase(), lowerTitle, compactTitle, hyphenTitle, underscoreTitle].filter(
+          (v) => v.length >= 2
+        )
+      )
+    ).sort((a, b) => b.length - a.length);
+
+    if (variants.length === 0) return [];
+
+    const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const pattern = new RegExp(
+      `(?:^|[\\s([{"'.,!?;:])(@(?:${variants.map(escapeRegex).join('|')}))(?=$|[\\s)\\]}"'.,!?;:/])`,
+      'i'
+    );
+
+    const results: Array<{
+      post: Post;
+      matchedTag: string;
+      source: 'post' | 'comment' | 'both';
+      matchedComment?: { authorName: string; content: string; tag: string };
+    }> = [];
+
+    posts.forEach((post) => {
+      const postText = `${post.title || ''}\n${post.content || ''}`;
+      const postMatch = pattern.exec(postText);
+
+      let commentMatch: { authorName: string; content: string; tag: string } | undefined;
+      for (const comment of post.comments || []) {
+        const cm = pattern.exec(comment.content || '');
+        if (cm) {
+          commentMatch = {
+            authorName: comment.author?.name || 'Someone',
+            content: comment.content,
+            tag: cm[1],
+          };
+          break;
+        }
+        for (const reply of comment.replies || []) {
+          const rm = pattern.exec(reply.content || '');
+          if (rm) {
+            commentMatch = {
+              authorName: reply.author?.name || 'Someone',
+              content: reply.content,
+              tag: rm[1],
+            };
+            break;
+          }
+        }
+        if (commentMatch) break;
+      }
+
+      if (postMatch || commentMatch) {
+        results.push({
+          post,
+          matchedTag: postMatch?.[1] || commentMatch!.tag,
+          source: postMatch && commentMatch ? 'both' : postMatch ? 'post' : 'comment',
+          matchedComment: commentMatch,
+        });
+      }
+    });
+
+    return results;
+  }, [posts, project.title, project.slug]);
+
+  const [mentionsFilter, setMentionsFilter] = useState<'all' | 'post' | 'comment'>('all');
+
+  const filteredCompanyMentions = React.useMemo(() => {
+    if (mentionsFilter === 'all') return companyMentionData;
+    if (mentionsFilter === 'post') {
+      return companyMentionData.filter((m) => m.source === 'post' || m.source === 'both');
+    }
+    return companyMentionData.filter((m) => m.source === 'comment' || m.source === 'both');
+  }, [companyMentionData, mentionsFilter]);
+
+  const handleCopyMentionTag = () => {
+    const tag = `@${primaryMentionHandle}`;
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(tag).catch(() => {});
+    }
+    onToast?.(`Copied ${tag}`);
+  };
 
   const filteredActivityPosts = React.useMemo(() => {
     const q = activitySearch.trim().toLowerCase();
@@ -179,7 +302,7 @@ export const CompanyPageAdminView: React.FC<CompanyPageAdminViewProps> = ({
       handle: project.slug || project.title.toLowerCase().replace(/\s+/g, '-'),
       role: `${project.category || 'Company'} Page`,
       company: project.title,
-      avatar: project.logo || currentUser.avatar,
+      avatar: project.logo || '',
     }),
     [currentUser, project.id, project.title, project.slug, project.category, project.logo]
   );
@@ -203,21 +326,81 @@ export const CompanyPageAdminView: React.FC<CompanyPageAdminViewProps> = ({
   // Job state & filter
   type JobFilterOption = 'all' | 'open' | 'closed' | 'drafts' | 'remote' | 'on-site';
   const [jobFilter, setJobFilter] = useState<JobFilterOption>('all');
-  const [jobTitle, setJobTitle] = useState('');
-  const [jobLocation, setJobLocation] = useState('Remote');
-  const [jobType, setJobType] = useState<'Full-time' | 'Contract' | 'Remote' | 'Hybrid'>('Full-time');
-  const [jobSalary, setJobSalary] = useState('$120k - $160k');
-  const [companyJobs, setCompanyJobs] = useState<Array<{
-    id: string;
-    title: string;
-    location: string;
-    type: 'Full-time' | 'Contract' | 'Remote' | 'Hybrid';
-    salary: string;
-    status: 'open' | 'closed' | 'draft';
-    workplace: 'remote' | 'on-site' | 'hybrid';
-    applicantsCount: number;
-    postedAt: string;
-  }>>([]);
+  const [companyJobs, setCompanyJobs] = useState<CompanyJobRecord[]>(() =>
+    loadCompanyJobs(initialProject.id, initialProject.title)
+  );
+  const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
+  const [messagingApplicant, setMessagingApplicant] = useState<{
+    jobId: string;
+    jobTitle: string;
+    applicant: CompanyJobApplicant;
+  } | null>(null);
+
+  // Company HR <-> Candidate Mail state
+  const [mailThreads, setMailThreads] = useState<CompanyMailThread[]>(() =>
+    loadCompanyMailThreads(initialProject.id, initialProject.title, loadCompanyJobs(initialProject.id, initialProject.title))
+  );
+  const [activeMailThreadId, setActiveMailThreadId] = useState<string>('');
+
+  const unreadMailCount = React.useMemo(
+    () => mailThreads.reduce((sum, t) => sum + (t.unreadCount > 0 ? t.unreadCount : 0), 0),
+    [mailThreads]
+  );
+
+  const upsertCompanyMailThread = (
+    jobId: string,
+    jobTitle: string,
+    candidate: User,
+    subject: string,
+    body: string,
+    attachmentName?: string
+  ): string => {
+    const cleanSubject = subject.trim() || formatApplicationSubject(jobTitle, candidate.name);
+    const existing = mailThreads.find(
+      (t) => t.jobId === jobId && t.candidate.id === candidate.id
+    );
+    const threadId = existing?.id || `${project.id}_mail_${jobId}_${candidate.id}`;
+    const newMsg = {
+      id: `cm_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      sender: 'hr' as const,
+      senderName: `${project.title} HR`,
+      text: body,
+      timestamp: 'Just now',
+      attachmentName,
+    };
+
+    setMailThreads((prev) => {
+      const idx = prev.findIndex((t) => t.id === threadId);
+      let next: CompanyMailThread[];
+      if (idx >= 0) {
+        const updatedThread: CompanyMailThread = {
+          ...prev[idx],
+          subject: prev[idx].subject || cleanSubject,
+          lastMessageTime: 'Just now',
+          unreadCount: 0,
+          messages: [...prev[idx].messages, newMsg],
+        };
+        next = [updatedThread, ...prev.filter((_, i) => i !== idx)];
+      } else {
+        const createdThread: CompanyMailThread = {
+          id: threadId,
+          jobId,
+          jobTitle,
+          candidate,
+          subject: cleanSubject,
+          lastMessageTime: 'Just now',
+          unreadCount: 0,
+          messages: [newMsg],
+        };
+        next = [createdThread, ...prev];
+      }
+      saveCompanyMailThreads(project.id, next);
+      return next;
+    });
+
+    setActiveMailThreadId(threadId);
+    return threadId;
+  };
 
   // Edit Page form state
   const [editTitle, setEditTitle] = useState(project.title);
@@ -305,34 +488,53 @@ export const CompanyPageAdminView: React.FC<CompanyPageAdminViewProps> = ({
     onToast?.(`Post published from ${project.title}`);
   };
 
-  const handleCreateJob = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!jobTitle.trim()) return;
-    const isRemote = jobLocation.toLowerCase().includes('remote');
-    const newJob = {
+  const handleSaveCompanyJob = (payload: CompanyJobPayload) => {
+    const newJob: CompanyJobRecord = {
       id: `cj-${Date.now()}`,
-      title: jobTitle.trim(),
-      location: jobLocation.trim() || 'Remote',
-      type: jobType,
-      salary: jobSalary.trim() || '$120k - $160k',
-      status: 'open' as const,
-      workplace: isRemote ? ('remote' as const) : ('on-site' as const),
+      title: payload.title,
+      location: payload.location,
+      type: payload.type,
+      salary: payload.salary,
+      status: payload.status,
+      workplace: payload.workplace,
       applicantsCount: 0,
-      postedAt: 'Just now'
+      postedAt: 'Just now',
+      description: payload.description,
+      skills: payload.skills,
+      department: payload.department,
+      experienceLevel: payload.experienceLevel,
+      deadline: payload.deadline || undefined,
+      applicants: [],
     };
-    setCompanyJobs([newJob, ...companyJobs]);
-    onAddJob?.({
-      title: jobTitle.trim(),
-      company: project.title,
-      companyLogo: project.logo,
-      location: jobLocation.trim() || 'Remote',
-      type: jobType,
-      salary: jobSalary.trim() || '$120k - $160k',
-      description: `Join ${project.title} as ${jobTitle.trim()}. We are building groundbreaking solutions in ${project.category || 'Technology'}.`
+    setCompanyJobs((prev) => {
+      const next = [newJob, ...prev];
+      saveCompanyJobs(project.id, next);
+      return next;
     });
-    setJobTitle('');
+
+    if (payload.status === 'open') {
+      onAddJob?.({
+        title: payload.title,
+        company: project.title,
+        companyLogo: project.logo,
+        location: payload.location,
+        type: payload.type,
+        salary: payload.salary,
+        description: payload.description,
+        aboutRole: payload.description,
+        tags: payload.skills,
+        experienceLevel: payload.experienceLevel,
+        requirements: payload.requirements.length > 0 ? payload.requirements : undefined,
+        benefits: payload.benefits.length > 0 ? payload.benefits : undefined,
+      });
+    }
+
     setIsJobModalOpen(false);
-    onToast?.(`Job listing "${newJob.title}" posted successfully`);
+    onToast?.(
+      payload.status === 'open'
+        ? `Job listing "${newJob.title}" published successfully`
+        : `Job listing "${newJob.title}" saved as draft`
+    );
   };
 
   const handleSavePageEdits = (e: React.FormEvent) => {
@@ -560,7 +762,7 @@ export const CompanyPageAdminView: React.FC<CompanyPageAdminViewProps> = ({
   // ----------------------------------------------------------------------
   return (
     <div className="w-full max-w-[1360px] mx-auto px-3 sm:px-6 py-4 sm:py-6">
-      <div className="grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)_280px] gap-5 lg:gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[280px_minmax(0,1fr)] gap-5 lg:gap-6 items-start">
         
         {/* ========================================================
             LEFT COLUMN: Company Profile Card + Admin Menu (Sticky)
@@ -710,6 +912,26 @@ export const CompanyPageAdminView: React.FC<CompanyPageAdminViewProps> = ({
             >
               <Briefcase className={`w-4 h-4 shrink-0 ${activeTab === 'jobs' ? 'text-[#B87A00] dark:text-[#FFC928]' : 'text-neutral-500'}`} />
               <span>Jobs</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('mail')}
+              className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer text-left ${
+                activeTab === 'mail'
+                  ? 'bg-[#FFC928]/25 text-neutral-900 dark:text-white font-bold'
+                  : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800/60'
+              }`}
+            >
+              <span className="flex items-center gap-2.5 min-w-0">
+                <Mail className={`w-4 h-4 shrink-0 ${activeTab === 'mail' ? 'text-[#B87A00] dark:text-[#FFC928]' : 'text-neutral-500'}`} />
+                <span>Mail</span>
+              </span>
+              {unreadMailCount > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-[#FFC928]/25 text-neutral-900 dark:text-[#FFC928] tabular-nums shrink-0">
+                  {unreadMailCount}
+                </span>
+              )}
             </button>
 
             <button
@@ -906,12 +1128,12 @@ export const CompanyPageAdminView: React.FC<CompanyPageAdminViewProps> = ({
                     <PostCard
                       key={post.id}
                       post={post}
-                      currentUser={currentUser}
+                      currentUser={companyAuthorUser}
                       onLike={(id) => onLikePost?.(id)}
                       onBookmark={(id) => onBookmarkPost?.(id)}
                       onRepost={(id) => onRepost?.(id)}
                       onAddComment={(postId, text, replyId, replyUser, img) =>
-                        onAddComment?.(postId, text, replyId, replyUser, img)
+                        onAddComment?.(postId, text, replyId, replyUser, img, companyAuthorUser)
                       }
                       onShare={(p) => onSharePost?.(p)}
                       onDelete={onDeletePost}
@@ -1041,7 +1263,11 @@ export const CompanyPageAdminView: React.FC<CompanyPageAdminViewProps> = ({
                       INTERVIEW STAGE
                     </span>
                     <span className="block text-3xl sm:text-4xl font-extrabold text-[#D99B00] dark:text-[#FFC928] mt-1.5 tabular-nums">
-                      18
+                      {companyJobs.reduce(
+                        (acc, j) =>
+                          acc + j.applicants.filter((a) => a.stage === 'interview').length,
+                        0
+                      )}
                     </span>
                     <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400 mt-2">
                       <span>↑</span>
@@ -1073,98 +1299,327 @@ export const CompanyPageAdminView: React.FC<CompanyPageAdminViewProps> = ({
                 </div>
               </div>
 
-              {/* 3. Current Job Openings Card (Matches image_c4b3dee1.png) */}
-              <div className="bg-white dark:bg-[#161B22] border border-slate-200 dark:border-neutral-800 rounded-3xl p-6 sm:p-8 shadow-xs space-y-6">
-                <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-neutral-800/80">
-                  <h2 className="text-base sm:text-lg font-bold text-neutral-900 dark:text-white">
-                    Current Job Openings
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={() => setIsJobModalOpen(true)}
-                    className="px-4 py-2 rounded-xl bg-[#FEE586] hover:bg-[#FCD34D] text-neutral-950 font-bold text-xs shadow-xs transition-transform active:scale-95 flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Plus className="w-4 h-4 stroke-[2.5]" />
-                    <span>Post a Job</span>
-                  </button>
-                </div>
+              {/* 3. Current Job Openings OR Selected Job Applicants List */}
+              {(() => {
+                const selectedJob = selectedJobId
+                  ? companyJobs.find((j) => j.id === selectedJobId) || null
+                  : null;
 
-                {filteredCompanyJobs.length === 0 ? (
-                  <div className="py-12 sm:py-16 text-center space-y-3">
-                    <div className="w-16 h-16 rounded-2xl text-slate-300 dark:text-neutral-700 mx-auto flex items-center justify-center">
-                      <ShoppingBag className="w-14 h-14 stroke-[1.25]" />
-                    </div>
-                    <div>
-                      <h3 className="font-bold text-base sm:text-lg text-neutral-900 dark:text-white">
-                        No Jobs Posted Yet
-                      </h3>
-                      <p className="text-xs sm:text-sm text-neutral-500 mt-1 max-w-sm mx-auto">
-                        Create your first job posting to start receiving applications
-                      </p>
-                    </div>
-                    <div className="pt-2">
+                if (selectedJob) {
+                  return (
+                    <CompanyJobApplicantsView
+                      job={selectedJob}
+                      companyName={project.title}
+                      onBack={() => setSelectedJobId(null)}
+                      onUpdateApplicantStage={(jobId, applicantId, nextStage) => {
+                        setCompanyJobs((prev) => {
+                          const next = prev.map((j) =>
+                            j.id !== jobId
+                              ? j
+                              : {
+                                  ...j,
+                                  applicants: j.applicants.map((a) =>
+                                    a.id === applicantId ? { ...a, stage: nextStage } : a
+                                  ),
+                                }
+                          );
+                          saveCompanyJobs(project.id, next);
+                          return next;
+                        });
+                        onToast?.(`Updated candidate stage to ${nextStage.replace('-', ' ')}`);
+                      }}
+                      onMessageApplicant={(applicant) => {
+                        setMessagingApplicant({
+                          jobId: selectedJob.id,
+                          jobTitle: selectedJob.title,
+                          applicant,
+                        });
+                      }}
+                      onAuthorClick={onAuthorClick}
+                      onOpenInbox={() => setActiveTab('mail')}
+                    />
+                  );
+                }
+
+                return (
+                  <div className="bg-white dark:bg-[#161B22] border border-slate-200 dark:border-neutral-800 rounded-3xl p-6 sm:p-8 shadow-xs space-y-6">
+                    <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-neutral-800/80">
+                      <div>
+                        <h2 className="text-base sm:text-lg font-bold text-neutral-900 dark:text-white">
+                          Current Job Openings ({filteredCompanyJobs.length})
+                        </h2>
+                        <p className="text-[11px] text-neutral-500 mt-0.5">
+                          Click any job post to view applied candidates and message them directly
+                        </p>
+                      </div>
                       <button
                         type="button"
                         onClick={() => setIsJobModalOpen(true)}
-                        className="px-5 py-2.5 rounded-xl bg-[#FEE586] hover:bg-[#FCD34D] text-neutral-950 font-bold text-xs sm:text-sm shadow-xs transition-transform active:scale-95 cursor-pointer inline-flex items-center gap-2"
+                        className="px-4 py-2 rounded-xl bg-[#FEE586] hover:bg-[#FCD34D] text-neutral-950 font-bold text-xs shadow-xs transition-transform active:scale-95 flex items-center gap-1.5 cursor-pointer shrink-0"
                       >
                         <Plus className="w-4 h-4 stroke-[2.5]" />
                         <span>Post a Job</span>
                       </button>
                     </div>
-                  </div>
-                ) : (
-                  <div className="space-y-3 divide-y divide-slate-100 dark:divide-neutral-800">
-                    {filteredCompanyJobs.map((job) => (
-                      <div
-                        key={job.id}
-                        className="pt-3 first:pt-0 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                      >
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <h4 className="font-bold text-sm sm:text-base text-neutral-900 dark:text-white">
-                              {job.title}
-                            </h4>
-                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                              job.status === 'open'
-                                ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                                : 'bg-neutral-200 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400'
-                            }`}>
-                              {job.status.toUpperCase()}
-                            </span>
-                            <span className="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 text-[10px] font-medium">
-                              {job.type}
-                            </span>
-                          </div>
-                          <p className="text-xs text-neutral-500 flex items-center gap-2">
-                            <span>{job.location}</span>
-                            <span>•</span>
-                            <span>{job.salary}</span>
-                            <span>•</span>
-                            <span>Posted {job.postedAt}</span>
+
+                    {filteredCompanyJobs.length === 0 ? (
+                      <div className="py-12 sm:py-16 text-center space-y-3">
+                        <div className="w-16 h-16 rounded-2xl text-slate-300 dark:text-neutral-700 mx-auto flex items-center justify-center">
+                          <ShoppingBag className="w-14 h-14 stroke-[1.25]" />
+                        </div>
+                        <div>
+                          <h3 className="font-bold text-base sm:text-lg text-neutral-900 dark:text-white">
+                            No Jobs Match This Filter
+                          </h3>
+                          <p className="text-xs sm:text-sm text-neutral-500 mt-1 max-w-sm mx-auto">
+                            Try switching filters or post a new role to start receiving applications
                           </p>
                         </div>
-
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span className="text-xs font-semibold text-neutral-600 dark:text-neutral-400 bg-neutral-100 dark:bg-neutral-800 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-neutral-700">
-                            {job.applicantsCount} applicants
-                          </span>
+                        <div className="pt-2">
                           <button
                             type="button"
-                            onClick={() => {
-                              onToast?.(`Viewing applicants for ${job.title}`);
-                            }}
-                            className="px-3.5 py-1.5 rounded-xl bg-[#FEE586] hover:bg-[#FCD34D] text-neutral-950 text-xs font-bold transition-colors cursor-pointer"
+                            onClick={() => setIsJobModalOpen(true)}
+                            className="px-5 py-2.5 rounded-xl bg-[#FEE586] hover:bg-[#FCD34D] text-neutral-950 font-bold text-xs sm:text-sm shadow-xs transition-transform active:scale-95 cursor-pointer inline-flex items-center gap-2"
                           >
-                            View Applicants
+                            <Plus className="w-4 h-4 stroke-[2.5]" />
+                            <span>Post a Job</span>
                           </button>
                         </div>
                       </div>
-                    ))}
+                    ) : (
+                      <div className="space-y-3">
+                        {filteredCompanyJobs.map((job) => (
+                          <div
+                            key={job.id}
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => setSelectedJobId(job.id)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                setSelectedJobId(job.id);
+                              }
+                            }}
+                            className="group rounded-2xl border border-slate-200/90 dark:border-neutral-800 bg-neutral-50/40 dark:bg-[#12161D] hover:border-[#FFC928] dark:hover:border-[#FFC928]/60 hover:bg-amber-50/20 dark:hover:bg-neutral-800/40 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#FFC928]/50"
+                          >
+                            <div className="space-y-1.5 min-w-0 flex-1">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <h4 className="font-bold text-sm sm:text-base text-neutral-900 dark:text-white group-hover:text-[#B87A00] dark:group-hover:text-[#FFC928] transition-colors">
+                                  {job.title}
+                                </h4>
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                    job.status === 'open'
+                                      ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                                      : job.status === 'draft'
+                                      ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                                      : 'bg-neutral-200 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400'
+                                  }`}
+                                >
+                                  {job.status.toUpperCase()}
+                                </span>
+                                <span className="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 text-[10px] font-medium">
+                                  {job.type}
+                                </span>
+                                {job.department && (
+                                  <span className="px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-700 dark:text-blue-300 text-[10px] font-medium">
+                                    {job.department}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-xs text-neutral-500 flex items-center gap-2 flex-wrap">
+                                <span>{job.location}</span>
+                                <span>•</span>
+                                <span>{job.salary}</span>
+                                {job.experienceLevel && (
+                                  <>
+                                    <span>•</span>
+                                    <span>{job.experienceLevel}</span>
+                                  </>
+                                )}
+                                <span>•</span>
+                                <span>Posted {job.postedAt}</span>
+                              </p>
+                              {job.description && (
+                                <p className="text-xs text-neutral-600 dark:text-neutral-400 line-clamp-2 max-w-2xl">
+                                  {job.description.replace(/##\s*/g, '').replace(/\*\*/g, '')}
+                                </p>
+                              )}
+                              {job.skills && job.skills.length > 0 && (
+                                <div className="flex flex-wrap gap-1.5 pt-0.5">
+                                  {job.skills.slice(0, 6).map((skill) => (
+                                    <span
+                                      key={skill}
+                                      className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-white dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 border border-slate-200/80 dark:border-neutral-700"
+                                    >
+                                      {skill}
+                                    </span>
+                                  ))}
+                                  {job.skills.length > 6 && (
+                                    <span className="text-[10px] text-neutral-400 self-center">
+                                      +{job.skills.length - 6} more
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span className="text-xs font-semibold text-neutral-600 dark:text-neutral-400 bg-white dark:bg-neutral-800 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-neutral-700 tabular-nums">
+                                {job.applicants.length} {job.applicants.length === 1 ? 'applicant' : 'applicants'}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedJobId(job.id);
+                                }}
+                                className="px-3.5 py-1.5 rounded-xl bg-[#FEE586] hover:bg-[#FCD34D] text-neutral-950 text-xs font-bold transition-colors cursor-pointer"
+                              >
+                                View Applicants
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
+                );
+              })()}
+
+              {/* Direct Candidate Mail Modal */}
+              <MessageCandidateModal
+                applicant={messagingApplicant?.applicant || null}
+                jobTitle={messagingApplicant?.jobTitle || ''}
+                companyName={project.title}
+                onClose={() => setMessagingApplicant(null)}
+                onSend={(recipient, subject, body) => {
+                  if (!messagingApplicant) return;
+                  upsertCompanyMailThread(
+                    messagingApplicant.jobId,
+                    messagingApplicant.jobTitle,
+                    recipient,
+                    subject,
+                    body
+                  );
+                  if (onSendCandidateMessage) {
+                    onSendCandidateMessage(recipient, subject, body);
+                  } else {
+                    onToast?.(`Message sent to ${recipient.name}'s mail inbox`);
+                  }
+                  setCompanyJobs((prev) => {
+                    const next = prev.map((j) =>
+                      j.id !== messagingApplicant.jobId
+                        ? j
+                        : {
+                            ...j,
+                            applicants: j.applicants.map((a) =>
+                              a.id === messagingApplicant.applicant.id
+                                ? { ...a, messagedAt: 'Just now' }
+                                : a
+                            ),
+                          }
+                    );
+                    saveCompanyJobs(project.id, next);
+                    return next;
+                  });
+                }}
+              />
             </div>
+          ) : activeTab === 'mail' ? (
+            <CompanyMailTab
+              companyName={project.title}
+              threads={mailThreads}
+              jobs={companyJobs}
+              activeThreadId={activeMailThreadId}
+              onSelectThread={(threadId) => setActiveMailThreadId(threadId)}
+              onSendReply={(threadId, text, attachmentName) => {
+                const target = mailThreads.find((t) => t.id === threadId);
+                if (!target) return;
+                const formattedBody = attachmentName
+                  ? text
+                    ? `${text}\n📎 Attachment: ${attachmentName}`
+                    : `📎 Attachment: ${attachmentName}`
+                  : text;
+                upsertCompanyMailThread(
+                  target.jobId,
+                  target.jobTitle,
+                  target.candidate,
+                  target.subject,
+                  text || (attachmentName ? `Shared attachment: ${attachmentName}` : ''),
+                  attachmentName
+                );
+                if (onSendCandidateMessage) {
+                  onSendCandidateMessage(target.candidate, target.subject, formattedBody);
+                } else {
+                  onToast?.(`Reply sent to ${target.candidate.name}`);
+                }
+                setCompanyJobs((prev) => {
+                  const next = prev.map((j) =>
+                    j.id !== target.jobId
+                      ? j
+                      : {
+                          ...j,
+                          applicants: j.applicants.map((a) =>
+                            a.user.id === target.candidate.id
+                              ? { ...a, messagedAt: 'Just now' }
+                              : a
+                          ),
+                        }
+                  );
+                  saveCompanyJobs(project.id, next);
+                  return next;
+                });
+              }}
+              onCreateThread={(jobId, jobTitle, candidate, subject, text) => {
+                const threadId = upsertCompanyMailThread(jobId, jobTitle, candidate, subject, text);
+                if (onSendCandidateMessage) {
+                  onSendCandidateMessage(candidate, subject, text);
+                } else {
+                  onToast?.(`Mail sent to ${candidate.name}`);
+                }
+                setCompanyJobs((prev) => {
+                  const next = prev.map((j) =>
+                    j.id !== jobId
+                      ? j
+                      : {
+                          ...j,
+                          applicants: j.applicants.map((a) =>
+                            a.user.id === candidate.id ? { ...a, messagedAt: 'Just now' } : a
+                          ),
+                        }
+                  );
+                  saveCompanyJobs(project.id, next);
+                  return next;
+                });
+                return threadId;
+              }}
+              onMarkThreadRead={(threadId) => {
+                setMailThreads((prev) => {
+                  const next = prev.map((t) =>
+                    t.id === threadId ? { ...t, unreadCount: 0 } : t
+                  );
+                  saveCompanyMailThreads(project.id, next);
+                  return next;
+                });
+              }}
+              onMarkThreadUnread={(threadId) => {
+                setMailThreads((prev) => {
+                  const next = prev.map((t) =>
+                    t.id === threadId ? { ...t, unreadCount: Math.max(1, t.unreadCount) } : t
+                  );
+                  saveCompanyMailThreads(project.id, next);
+                  return next;
+                });
+                onToast?.('Marked conversation as unread');
+              }}
+              onOpenJobApplicants={(jobId) => {
+                setSelectedJobId(jobId);
+                setActiveTab('jobs');
+              }}
+              onAuthorClick={onAuthorClick}
+              onToast={onToast}
+            />
           ) : activeTab === 'events' ? (
             <CompanyEventsTab
               project={project}
@@ -1287,12 +1742,12 @@ export const CompanyPageAdminView: React.FC<CompanyPageAdminViewProps> = ({
                   <PostCard
                     key={post.id}
                     post={post}
-                    currentUser={currentUser}
+                    currentUser={companyAuthorUser}
                     onLike={(id) => onLikePost?.(id)}
                     onBookmark={(id) => onBookmarkPost?.(id)}
                     onRepost={(id) => onRepost?.(id)}
                     onAddComment={(postId, text, replyId, replyUser, img) =>
-                      onAddComment?.(postId, text, replyId, replyUser, img)
+                      onAddComment?.(postId, text, replyId, replyUser, img, companyAuthorUser)
                     }
                     onShare={(p) => onSharePost?.(p)}
                     onDelete={onDeletePost}
@@ -1376,80 +1831,164 @@ export const CompanyPageAdminView: React.FC<CompanyPageAdminViewProps> = ({
           </div>
 
           {/* ========================================================
-              SECTION 4: Industry Conversations
+              SECTION 4: Recent Mentions (@companyname tags from posts)
               ======================================================== */}
           <div className="space-y-3">
             {/* Section Header with Yellow Bar */}
-            <div className="flex items-center gap-2 pt-1">
-              <div className="w-1 h-4 bg-[#FFC928] rounded-full" />
-              <h2 className="text-base font-bold text-neutral-900 dark:text-white">
-                Industry Conversations
-              </h2>
-            </div>
-
-            {/* Industry Conversations Card */}
-            <div className="bg-white dark:bg-[#161B22] border border-slate-200 dark:border-neutral-800 rounded-2xl p-8 sm:p-12 shadow-xs flex flex-col items-center justify-center text-center space-y-6">
-              <div className="w-12 h-12 rounded-full border border-slate-200 dark:border-neutral-700 bg-slate-50 dark:bg-neutral-800/60 flex items-center justify-center text-neutral-400">
-                <MessageSquare className="w-5 h-5" />
-              </div>
-
-              <div>
-                <h3 className="font-bold text-base text-neutral-900 dark:text-white">
-                  Join the conversation
-                </h3>
-                <p className="text-xs text-neutral-500 mt-1 max-w-sm leading-relaxed">
-                  Build brand awareness by engaging with recent conversations in your industry.
-                </p>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div className="flex items-center gap-2">
+                <div className="w-1 h-4 bg-[#FFC928] rounded-full" />
+                <h2 className="text-base font-bold text-neutral-900 dark:text-white">
+                  Recent Mentions
+                </h2>
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#FFC928]/20 text-[#B87A00] dark:text-[#FFC928] tabular-nums">
+                  {companyMentionData.length}{' '}
+                  {companyMentionData.length === 1 ? 'mention' : 'mentions'}
+                </span>
               </div>
 
               <button
                 type="button"
-                onClick={() => setIsPostModalOpen(true)}
-                className="px-5 py-2.5 rounded-xl bg-[#FEE586] hover:bg-[#FCD34D] text-neutral-950 font-bold text-xs sm:text-sm shadow-xs transition-transform active:scale-95 flex items-center gap-2 cursor-pointer"
+                onClick={handleCopyMentionTag}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-slate-200 dark:border-neutral-700 bg-white dark:bg-[#161B22] hover:border-[#FFC928] text-[11px] font-semibold text-neutral-600 dark:text-neutral-300 transition-colors cursor-pointer"
+                title={`Copy @${primaryMentionHandle}`}
               >
-                <MessageSquare className="w-4 h-4" />
-                <span>Start a Post</span>
+                <AtSign className="w-3 h-3 text-[#D99B00] dark:text-[#FFC928]" />
+                <span>@{primaryMentionHandle}</span>
+                <Copy className="w-3 h-3 text-neutral-400" />
               </button>
-
-              {/* Dashed Sub-card: Your feed is empty */}
-              <div className="w-full max-w-md border border-dashed border-slate-200 dark:border-neutral-700 rounded-xl p-6 text-center space-y-2 bg-neutral-50/50 dark:bg-neutral-900/30">
-                <h4 className="font-bold text-xs sm:text-sm text-neutral-900 dark:text-white">
-                  Your feed is empty
-                </h4>
-                <p className="text-xs text-neutral-500">
-                  Follow other pages in your industry to get content inspiration.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setIsFollowPagesModalOpen(true)}
-                  className="text-xs font-bold text-neutral-900 dark:text-white hover:text-[#B87A00] dark:hover:text-[#FFC928] transition-colors cursor-pointer pt-1"
-                >
-                  Add Pages to Follow
-                </button>
-              </div>
             </div>
+
+            {companyMentionData.length > 0 ? (
+              <div className="space-y-3">
+                {/* Filter Strip */}
+                <div className="flex items-center gap-1.5">
+                  {(
+                    [
+                      { id: 'all', label: 'All' },
+                      { id: 'post', label: 'In Posts' },
+                      { id: 'comment', label: 'In Comments' },
+                    ] as const
+                  ).map((tab) => {
+                    const isActive = mentionsFilter === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setMentionsFilter(tab.id)}
+                        className={`px-3 py-1 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
+                          isActive
+                            ? 'bg-[#FFC928] border-[#FFC928] text-neutral-950'
+                            : 'bg-white dark:bg-[#161B22] border-slate-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-400 hover:border-neutral-300'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {filteredCompanyMentions.length > 0 ? (
+                  <div className="space-y-4">
+                    {filteredCompanyMentions.map((item) => (
+                      <div key={item.post.id} className="space-y-1.5">
+                        <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#FFC928]/10 border border-[#FFC928]/25 text-[11px] font-medium text-neutral-700 dark:text-neutral-200">
+                          <AtSign className="w-3.5 h-3.5 text-[#D99B00] dark:text-[#FFC928] shrink-0" />
+                          <span className="truncate">
+                            {item.source === 'comment' && item.matchedComment ? (
+                              <>
+                                <strong>{item.matchedComment.authorName}</strong> mentioned{' '}
+                                <strong className="text-[#B87A00] dark:text-[#FFC928]">
+                                  {item.matchedTag}
+                                </strong>{' '}
+                                in a comment: &ldquo;{item.matchedComment.content}&rdquo;
+                              </>
+                            ) : (
+                              <>
+                                <strong>{item.post.author?.name || 'Someone'}</strong> tagged{' '}
+                                <strong className="text-[#B87A00] dark:text-[#FFC928]">
+                                  {item.matchedTag}
+                                </strong>{' '}
+                                in this post
+                              </>
+                            )}
+                          </span>
+                        </div>
+
+                        <PostCard
+                          post={item.post}
+                          currentUser={companyAuthorUser}
+                          onLike={(id) => onLikePost?.(id)}
+                          onBookmark={(id) => onBookmarkPost?.(id)}
+                          onRepost={(id) => onRepost?.(id)}
+                          onAddComment={(postId, text, replyId, replyUser, img) =>
+                            onAddComment?.(postId, text, replyId, replyUser, img, companyAuthorUser)
+                          }
+                          onShare={(p) => onSharePost?.(p)}
+                          onDelete={onDeletePost}
+                          onAuthorClick={onAuthorClick}
+                          onHashtagClick={onHashtagClick}
+                          onToast={onToast}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="bg-white dark:bg-[#161B22] border border-slate-200 dark:border-neutral-800 rounded-2xl p-6 text-center text-xs text-neutral-500">
+                    No mentions found in this filter.
+                  </div>
+                )}
+              </div>
+            ) : (
+              /* Empty State Card */
+              <div className="bg-white dark:bg-[#161B22] border border-slate-200 dark:border-neutral-800 rounded-2xl p-8 sm:p-12 shadow-xs flex flex-col items-center justify-center text-center space-y-5">
+                <div className="w-12 h-12 rounded-full border border-slate-200 dark:border-neutral-700 bg-slate-50 dark:bg-neutral-800/60 flex items-center justify-center text-[#D99B00] dark:text-[#FFC928]">
+                  <AtSign className="w-5 h-5" />
+                </div>
+
+                <div>
+                  <h3 className="font-bold text-base text-neutral-900 dark:text-white">
+                    No recent mentions yet
+                  </h3>
+                  <p className="text-xs text-neutral-500 mt-1 max-w-sm leading-relaxed">
+                    Anyone tagging{' '}
+                    <span className="font-semibold text-neutral-800 dark:text-neutral-200">
+                      @{primaryMentionHandle}
+                    </span>{' '}
+                    or{' '}
+                    <span className="font-semibold text-neutral-800 dark:text-neutral-200">
+                      @{project.title}
+                    </span>{' '}
+                    in a post or comment will automatically show up here.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={handleCopyMentionTag}
+                    className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 hover:border-[#FFC928] text-neutral-800 dark:text-neutral-200 font-semibold text-xs sm:text-sm transition-colors flex items-center gap-2 cursor-pointer"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>Copy @{primaryMentionHandle}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsPostModalOpen(true)}
+                    className="px-5 py-2.5 rounded-xl bg-[#FEE586] hover:bg-[#FCD34D] text-neutral-950 font-bold text-xs sm:text-sm shadow-xs transition-transform active:scale-95 flex items-center gap-2 cursor-pointer"
+                  >
+                    <MessageSquare className="w-4 h-4" />
+                    <span>Start a Post</span>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
             </>
           )}
 
         </div>
-
-        {/* ========================================================
-            RIGHT COLUMN: Similar startups
-            ======================================================== */}
-        {similarStartups.length > 0 && (
-          <aside className="w-full lg:col-span-2 xl:col-span-1 xl:sticky xl:top-20 self-start">
-            <StartupsSidebarWidget
-              title="Similar startups"
-              startups={similarStartups}
-              onToggleFollow={(id) => onToggleFollowProject?.(id)}
-              onSelectStartup={(startup) => {
-                onSelectCompany?.(startup);
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-            />
-          </aside>
-        )}
 
       </div>
 
@@ -1625,6 +2164,8 @@ export const CompanyPageAdminView: React.FC<CompanyPageAdminViewProps> = ({
         onClose={() => setIsPostModalOpen(false)}
         currentUser={companyAuthorUser}
         initialMode={postComposerMode}
+        isCompanyPost
+        contextLabel={`Posting as ${project.title}`}
         onPublish={(postData) => {
           onAddPost?.({
             ...postData,
@@ -1636,100 +2177,14 @@ export const CompanyPageAdminView: React.FC<CompanyPageAdminViewProps> = ({
       />
 
       {/* ========================================================
-          MODAL 4: Post a Job Modal
+          MODAL 4: Redesigned Post a Job Modal
           ======================================================== */}
       {isJobModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-[#161B22] border border-slate-200 dark:border-neutral-800 rounded-2xl max-w-md w-full shadow-2xl overflow-hidden p-6 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-neutral-800">
-              <h3 className="font-bold text-base text-neutral-900 dark:text-white flex items-center gap-2">
-                <Briefcase className="w-4 h-4 text-[#B87A00] dark:text-[#FFC928]" />
-                <span>Post a Job at {project.title}</span>
-              </h3>
-              <button
-                onClick={() => setIsJobModalOpen(false)}
-                className="p-1 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-400"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="space-y-3">
-              <div>
-                <label className="block text-xs font-medium text-neutral-600 dark:text-neutral-400 mb-1">
-                  Job Title *
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Senior Frontend Engineer"
-                  value={jobTitle}
-                  onChange={(e) => setJobTitle(e.target.value)}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 text-xs sm:text-sm text-neutral-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#FFC928]"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-neutral-600 dark:text-neutral-400 mb-1">
-                    Location
-                  </label>
-                  <input
-                    type="text"
-                    value={jobLocation}
-                    onChange={(e) => setJobLocation(e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 text-xs text-neutral-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#FFC928]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-neutral-600 dark:text-neutral-400 mb-1">
-                    Type
-                  </label>
-                  <select
-                    value={jobType}
-                    onChange={(e) => setJobType(e.target.value as any)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 text-xs text-neutral-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#FFC928]"
-                  >
-                    <option value="Full-time">Full-time</option>
-                    <option value="Contract">Contract</option>
-                    <option value="Remote">Remote</option>
-                    <option value="Hybrid">Hybrid</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-neutral-600 dark:text-neutral-400 mb-1">
-                  Salary / Compensation
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. $130,000 - $170,000 + Equity"
-                  value={jobSalary}
-                  onChange={(e) => setJobSalary(e.target.value)}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 text-xs text-neutral-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#FFC928]"
-                />
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-neutral-800">
-              <button
-                type="button"
-                onClick={() => setIsJobModalOpen(false)}
-                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-neutral-700 text-xs font-semibold"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleCreateJob}
-                disabled={!jobTitle.trim()}
-                className="px-5 py-2 rounded-xl bg-[#FEE586] hover:bg-[#FCD34D] text-neutral-950 font-bold text-xs disabled:opacity-50 cursor-pointer"
-              >
-                Publish Job
-              </button>
-            </div>
-          </div>
-        </div>
+        <CompanyPostJobModal
+          project={project}
+          onClose={() => setIsJobModalOpen(false)}
+          onSubmit={handleSaveCompanyJob}
+        />
       )}
 
       {/* ========================================================

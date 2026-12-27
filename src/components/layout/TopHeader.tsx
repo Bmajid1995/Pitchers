@@ -216,9 +216,25 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
     <header className="sticky top-0 z-[45] w-full bg-white/95 dark:bg-[#121316]/95 backdrop-blur-md border-b border-gray-200/90 dark:border-neutral-800 transition-colors">
       <div className="max-w-[1266px] w-full mx-auto px-4 sm:px-8 h-14 flex items-center justify-between gap-2 sm:gap-4 relative">
         
-        {/* Left Side: Aligns with left sidebar, logo removed as requested */}
-        <div className="flex items-center shrink-0 w-[230px] hidden md:flex">
-          {/* Logo removed per user request */}
+        {/* Left Side: Uploaded Pitchers Logo aligned with left sidebar */}
+        <div className="flex items-center shrink-0 md:w-[230px]">
+          <button
+            type="button"
+            onClick={() => {
+              onSelectView('home');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            className="flex items-center focus:outline-none cursor-pointer group"
+            aria-label="Pitchers Home"
+          >
+            <div className="h-11 sm:h-12 overflow-hidden flex items-center rounded-lg dark:bg-white dark:px-2 transition-transform group-hover:scale-[1.02]">
+              <img
+                src="/assets/aistudio/Final_a05925f9.png"
+                alt="Pitchers"
+                className="h-[60px] sm:h-[72px] w-auto max-w-none object-contain select-none -ml-2"
+              />
+            </div>
+          </button>
         </div>
 
         {/* Center: 3 Segmented Buttons (Home page only) */}

@@ -15,6 +15,11 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { Project } from '../../types';
+import {
+  CompanyCreateEventModal,
+  CompanyEventPayload,
+  CompanyEventAgendaItem,
+} from './CompanyCreateEventModal';
 
 export interface CompanyEvent {
   id: string;
@@ -24,11 +29,17 @@ export interface CompanyEvent {
   monthShort: string;
   day: string;
   time: string;
-  format: 'virtual' | 'in-person';
+  format: 'virtual' | 'in-person' | 'hybrid';
   location: string;
   status: 'upcoming' | 'draft' | 'past';
   rsvps: number;
   description: string;
+  coverImage?: string;
+  registrationUrl?: string;
+  capacity?: string;
+  price?: string;
+  speakers?: string[];
+  agenda?: CompanyEventAgendaItem[];
 }
 
 interface CompanyEventsTabProps {
@@ -112,16 +123,6 @@ export const CompanyEventsTab: React.FC<CompanyEventsTabProps> = ({ project, onT
   const [filter, setFilter] = useState<EventFilter>('all');
   const [isCreateOpen, setIsCreateOpen] = useState(false);
 
-  // Create form state
-  const [title, setTitle] = useState('');
-  const [category, setCategory] = useState('Workshop');
-  const [format, setFormat] = useState<'virtual' | 'in-person'>('virtual');
-  const [date, setDate] = useState('2027-02-20');
-  const [time, setTime] = useState('5:00 PM GMT');
-  const [location, setLocation] = useState('Pitchers Live Stream');
-  const [status, setStatus] = useState<'upcoming' | 'draft'>('upcoming');
-  const [description, setDescription] = useState('');
-
   useEffect(() => {
     try {
       localStorage.setItem(getStorageKey(project.id), JSON.stringify(events));
@@ -145,40 +146,32 @@ export const CompanyEventsTab: React.FC<CompanyEventsTabProps> = ({ project, onT
   const virtualCount = events.filter((e) => e.format === 'virtual').length;
   const avgRsvps = events.length > 0 ? Math.round(totalRsvps / events.length) : 0;
 
-  const resetForm = () => {
-    setTitle('');
-    setCategory('Workshop');
-    setFormat('virtual');
-    setDate('2027-02-20');
-    setTime('5:00 PM GMT');
-    setLocation('Pitchers Live Stream');
-    setStatus('upcoming');
-    setDescription('');
-  };
-
-  const handleCreateEvent = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!title.trim()) return;
-    const badge = parseDateBadge(date);
+  const handleSaveEvent = (payload: CompanyEventPayload) => {
+    const badge = parseDateBadge(payload.date);
     const newEvt: CompanyEvent = {
       id: `evt_${Date.now()}`,
-      title: title.trim(),
-      category,
-      date,
+      title: payload.title,
+      category: payload.category,
+      date: payload.date,
       monthShort: badge.monthShort,
       day: badge.day,
-      time: time.trim() || '5:00 PM GMT',
-      format,
-      location: location.trim() || (format === 'virtual' ? 'Online Stream' : 'TBD'),
-      status,
-      rsvps: status === 'upcoming' ? 1 : 0,
-      description: description.trim() || `Hosted by ${project.title}.`,
+      time: payload.time,
+      format: payload.format,
+      location: payload.location,
+      status: payload.status,
+      rsvps: payload.status === 'upcoming' ? 1 : 0,
+      description: payload.description,
+      coverImage: payload.coverImage,
+      registrationUrl: payload.registrationUrl,
+      capacity: payload.capacity,
+      price: payload.price,
+      speakers: payload.speakers.length > 0 ? payload.speakers : undefined,
+      agenda: payload.agenda.length > 0 ? payload.agenda : undefined,
     };
     setEvents((prev) => [newEvt, ...prev]);
     setIsCreateOpen(false);
-    resetForm();
     onToast?.(
-      status === 'upcoming'
+      payload.status === 'upcoming'
         ? `Event "${newEvt.title}" published`
         : `Event "${newEvt.title}" saved as draft`
     );
@@ -395,8 +388,8 @@ export const CompanyEventsTab: React.FC<CompanyEventsTabProps> = ({ project, onT
                       </span>
                     </div>
 
-                    <p className="text-xs text-neutral-600 dark:text-neutral-400 leading-relaxed">
-                      {evt.description}
+                    <p className="text-xs text-neutral-600 dark:text-neutral-400 leading-relaxed line-clamp-2">
+                      {evt.description.replace(/##\s*/g, '').replace(/\*\*/g, '')}
                     </p>
 
                     <div className="flex items-center gap-3 flex-wrap text-[11px] text-neutral-500 dark:text-neutral-400 pt-0.5">
@@ -415,7 +408,13 @@ export const CompanyEventsTab: React.FC<CompanyEventsTabProps> = ({ project, onT
                       <span className="inline-flex items-center gap-1 font-semibold text-neutral-700 dark:text-neutral-300 tabular-nums">
                         <Users className="w-3.5 h-3.5 text-[#D99B00] dark:text-[#FFC928]" />
                         {evt.rsvps} RSVPs
+                        {evt.capacity ? ` / ${evt.capacity}` : ''}
                       </span>
+                      {evt.price && (
+                        <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                          {evt.price}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -459,200 +458,14 @@ export const CompanyEventsTab: React.FC<CompanyEventsTabProps> = ({ project, onT
         )}
       </div>
 
-      {/* Create Event Modal */}
+      {/* Redesigned Create Event Modal */}
       {isCreateOpen &&
         createPortal(
-          <div
-            className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 animate-in fade-in duration-150"
-            onClick={() => setIsCreateOpen(false)}
-          >
-            <form
-              onSubmit={handleCreateEvent}
-              onClick={(e) => e.stopPropagation()}
-              className="bg-white dark:bg-[#161B22] border border-slate-200 dark:border-neutral-800 rounded-3xl max-w-lg w-full shadow-2xl overflow-hidden flex flex-col max-h-[88vh]"
-            >
-              <div className="px-5 py-4 border-b border-slate-100 dark:border-neutral-800 flex items-center justify-between shrink-0">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-[#FFC928]/20 text-[#B87A00] dark:text-[#FFC928] flex items-center justify-center">
-                    <Calendar className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-sm sm:text-base text-neutral-900 dark:text-white leading-tight">
-                      Create Company Event
-                    </h3>
-                    <p className="text-[11px] text-neutral-500">
-                      Hosting as {project.title}
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsCreateOpen(false)}
-                  className="p-1.5 rounded-xl hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-400 cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="flex-1 overflow-y-auto p-5 space-y-4">
-                <div>
-                  <label className="block text-[11px] font-semibold text-neutral-600 dark:text-neutral-400 mb-1.5">
-                    Event Title <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    placeholder="e.g. Founder Pitch Night & Product Demo"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 text-xs sm:text-sm text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FFC928]/40 focus:border-[#FFC928]"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-neutral-600 dark:text-neutral-400 mb-1.5">
-                      Category
-                    </label>
-                    <select
-                      value={category}
-                      onChange={(e) => setCategory(e.target.value)}
-                      className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 text-xs text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FFC928]/40 cursor-pointer"
-                    >
-                      <option value="Workshop">Workshop</option>
-                      <option value="Demo Day">Demo Day</option>
-                      <option value="Webinar">Webinar</option>
-                      <option value="Networking">Networking</option>
-                      <option value="Launch Event">Launch Event</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-semibold text-neutral-600 dark:text-neutral-400 mb-1.5">
-                      Format
-                    </label>
-                    <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-neutral-100 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700">
-                      {(['virtual', 'in-person'] as const).map((fmt) => (
-                        <button
-                          key={fmt}
-                          type="button"
-                          onClick={() => {
-                            setFormat(fmt);
-                            setLocation(fmt === 'virtual' ? 'Pitchers Live Stream' : '');
-                          }}
-                          className={`py-1.5 rounded-lg text-[11px] font-semibold capitalize transition-colors cursor-pointer ${
-                            format === fmt
-                              ? 'bg-[#FFC928] text-neutral-950'
-                              : 'text-neutral-600 dark:text-neutral-400'
-                          }`}
-                        >
-                          {fmt}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-neutral-600 dark:text-neutral-400 mb-1.5">
-                      Date
-                    </label>
-                    <input
-                      type="date"
-                      value={date}
-                      onChange={(e) => setDate(e.target.value)}
-                      className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 text-xs text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FFC928]/40"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold text-neutral-600 dark:text-neutral-400 mb-1.5">
-                      Time
-                    </label>
-                    <input
-                      type="text"
-                      value={time}
-                      onChange={(e) => setTime(e.target.value)}
-                      placeholder="5:00 PM GMT"
-                      className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 text-xs text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FFC928]/40"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-semibold text-neutral-600 dark:text-neutral-400 mb-1.5">
-                    {format === 'virtual' ? 'Stream Platform / Link' : 'Venue Address'}
-                  </label>
-                  <input
-                    type="text"
-                    value={location}
-                    onChange={(e) => setLocation(e.target.value)}
-                    placeholder={
-                      format === 'virtual'
-                        ? 'e.g. Zoom / Pitchers Stream'
-                        : 'e.g. Shoreditch Loft, London'
-                    }
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 text-xs text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FFC928]/40"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-semibold text-neutral-600 dark:text-neutral-400 mb-1.5">
-                    Description
-                  </label>
-                  <textarea
-                    rows={3}
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    placeholder="What will attendees learn or experience?"
-                    className="w-full p-3 rounded-xl border border-slate-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 text-xs text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FFC928]/40 resize-none"
-                  />
-                </div>
-
-                <div className="flex items-center gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setStatus('upcoming')}
-                    className={`flex-1 py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
-                      status === 'upcoming'
-                        ? 'border-[#FFC928] bg-[#FFC928]/15 text-neutral-900 dark:text-[#FFC928]'
-                        : 'border-slate-200 dark:border-neutral-700 text-neutral-500'
-                    }`}
-                  >
-                    Publish Immediately
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setStatus('draft')}
-                    className={`flex-1 py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
-                      status === 'draft'
-                        ? 'border-[#FFC928] bg-[#FFC928]/15 text-neutral-900 dark:text-[#FFC928]'
-                        : 'border-slate-200 dark:border-neutral-700 text-neutral-500'
-                    }`}
-                  >
-                    Save as Draft
-                  </button>
-                </div>
-              </div>
-
-              <div className="px-5 py-3.5 border-t border-slate-100 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/50 flex justify-end gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setIsCreateOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-neutral-700 text-xs font-semibold text-neutral-700 dark:text-neutral-300 cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-[#FFC928] hover:bg-[#F0BC1F] text-neutral-950 font-bold text-xs cursor-pointer"
-                >
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>{status === 'upcoming' ? 'Publish Event' : 'Save Draft'}</span>
-                </button>
-              </div>
-            </form>
-          </div>,
+          <CompanyCreateEventModal
+            project={project}
+            onClose={() => setIsCreateOpen(false)}
+            onSubmit={handleSaveEvent}
+          />,
           document.body
         )}
     </div>

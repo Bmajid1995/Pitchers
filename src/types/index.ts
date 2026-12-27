@@ -162,6 +162,8 @@ export interface PostPoll {
   options: PollOption[];
   totalVotes: number;
   userVotedOptionId?: string;
+  durationLabel?: string;
+  endsAt?: string;
 }
 
 export interface PostJobData {
@@ -327,6 +329,14 @@ export interface GroupPost {
   likesCount: number;
   isLiked?: boolean;
   commentsCount: number;
+  title?: string;
+  categoryTag?: string;
+  isEditorial?: boolean;
+  postType?: ComposerMode | 'standard';
+  mediaUrl?: string;
+  mediaType?: 'image' | 'video';
+  poll?: PostPoll;
+  codeData?: PostCodeData;
 }
 
 export interface GroupItem {

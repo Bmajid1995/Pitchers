@@ -86,6 +86,7 @@ interface ArticleDetailViewProps {
   onToggleSave: (articleId: string) => void;
   clapsCount: number;
   onClap: (articleId: string, initialClaps: number) => void;
+  onShareArticle?: (article: Article) => void;
   onToast?: (msg: string) => void;
 }
 
@@ -100,6 +101,7 @@ export const ArticleDetailView: React.FC<ArticleDetailViewProps> = ({
   onToggleSave,
   clapsCount,
   onClap,
+  onShareArticle,
   onToast,
 }) => {
   const [imageFailed, setImageFailed] = useState(false);
@@ -141,9 +143,11 @@ export const ArticleDetailView: React.FC<ArticleDetailViewProps> = ({
   }, [article.id]);
 
   const handleShare = () => {
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(window.location.href);
+    if (onShareArticle) {
+      onShareArticle(article);
+      return;
     }
+    navigator.clipboard?.writeText(window.location.href).catch(() => {});
     onToast?.(`Link copied for "${article.title}"`);
   };
 

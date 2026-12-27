@@ -7,7 +7,6 @@ import {
   Lock,
   Globe,
   ArrowLeft,
-  Send,
   Heart,
   MessageSquare,
   LogOut,
@@ -16,9 +15,15 @@ import {
   Trash2,
   Clock,
   ChevronRight,
+  BarChart2,
+  Code2,
+  Copy,
 } from 'lucide-react';
-import { GroupItem, User } from '../../types';
+import { ComposerMode, GroupItem, Post, User } from '../../types';
 import { Avatar } from '../common/Avatar';
+import { PostComposer } from '../feed/PostComposer';
+import { CreatePostModal } from '../feed/CreatePostModal';
+import { getPollTimeStatus } from '../../utils/pollUtils';
 
 interface GroupsViewProps {
   groups: GroupItem[];
@@ -26,8 +31,9 @@ interface GroupsViewProps {
   availableUsers: User[];
   onCreateGroup: (newGroup: GroupItem) => void;
   onToggleJoinGroup: (groupId: string) => void;
-  onAddGroupPost: (groupId: string, content: string) => void;
+  onAddGroupPost: (groupId: string, postData: Partial<Post>) => void;
   onToggleLikeGroupPost: (groupId: string, postId: string) => void;
+  onVoteGroupPoll: (groupId: string, postId: string, optionId: string) => void;
   onDeleteGroupPost: (groupId: string, postId: string) => void;
   onUserClick?: (user: User) => void;
   onToast?: (msg: string) => void;
@@ -69,6 +75,7 @@ export const GroupsView: React.FC<GroupsViewProps> = ({
   onToggleJoinGroup,
   onAddGroupPost,
   onToggleLikeGroupPost,
+  onVoteGroupPoll,
   onDeleteGroupPost,
   onUserClick,
   onToast,
@@ -76,7 +83,10 @@ export const GroupsView: React.FC<GroupsViewProps> = ({
   const [activeTab, setActiveTab] = useState<'joined' | 'discover'>('joined');
   const [searchQuery, setSearchQuery] = useState('');
   const [activeGroupId, setActiveGroupId] = useState<string | null>(null);
-  const [postDraft, setPostDraft] = useState('');
+  const [isComposerOpen, setIsComposerOpen] = useState(false);
+  const [composerMode, setComposerMode] = useState<ComposerMode>('photo');
+  const [copiedCodePostId, setCopiedCodePostId] = useState<string | null>(null);
+  const [lightboxImage, setLightboxImage] = useState<{ url: string; authorName: string } | null>(null);
 
   // Create group modal state
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -162,11 +172,21 @@ export const GroupsView: React.FC<GroupsViewProps> = ({
     onToast?.(`Created group "${newGroup.name}"`);
   };
 
-  const handleSubmitGroupPost = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activeGroup || !postDraft.trim()) return;
-    onAddGroupPost(activeGroup.id, postDraft.trim());
-    setPostDraft('');
+  const handleOpenGroupComposer = (mode?: ComposerMode) => {
+    setComposerMode(mode && mode !== 'event' ? mode : 'photo');
+    setIsComposerOpen(true);
+  };
+
+  const handlePublishGroupPost = (postData: Partial<Post>) => {
+    if (!activeGroup) return;
+    onAddGroupPost(activeGroup.id, postData);
+  };
+
+  const handleCopyGroupCode = (postId: string, code: string) => {
+    navigator.clipboard?.writeText(code).catch(() => {});
+    setCopiedCodePostId(postId);
+    onToast?.('Code snippet copied to clipboard!');
+    setTimeout(() => setCopiedCodePostId((prev) => (prev === postId ? null : prev)), 2000);
   };
 
   // =========================================================
@@ -276,33 +296,13 @@ export const GroupsView: React.FC<GroupsViewProps> = ({
           </div>
         </section>
 
-        {/* Composer inside Group */}
+        {/* Composer inside Group (matches Home feed) */}
         {activeGroup.isJoined ? (
-          <form
-            onSubmit={handleSubmitGroupPost}
-            className="bg-white dark:bg-[#16171B] border border-gray-200/90 dark:border-neutral-800 rounded-2xl p-4 shadow-2xs space-y-3"
-          >
-            <div className="flex items-start gap-3">
-              <Avatar src={currentUser.avatar} name={currentUser.name} size="sm" />
-              <textarea
-                rows={2}
-                value={postDraft}
-                onChange={(e) => setPostDraft(e.target.value)}
-                placeholder={`Share an update or ask ${activeGroup.name}...`}
-                className="flex-1 px-3.5 py-2.5 rounded-xl bg-neutral-50 dark:bg-neutral-900 border border-gray-200/90 dark:border-neutral-800 text-xs sm:text-[13px] text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:ring-1 focus:ring-[#FFC928] resize-none"
-              />
-            </div>
-            <div className="flex items-center justify-end">
-              <button
-                type="submit"
-                disabled={!postDraft.trim()}
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-[#FFC928] hover:bg-[#F0BC1F] text-neutral-950 text-xs font-bold shadow-xs disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer"
-              >
-                <Send className="w-3.5 h-3.5" />
-                <span>Post to group</span>
-              </button>
-            </div>
-          </form>
+          <PostComposer
+            currentUser={currentUser}
+            onOpenModal={handleOpenGroupComposer}
+            placeholder={`Share an update or ask ${activeGroup.name}...`}
+          />
         ) : (
           <div className="bg-amber-50/70 dark:bg-amber-950/20 border border-[#FFC928]/35 rounded-2xl p-4 flex items-center justify-between gap-3">
             <p className="text-xs sm:text-[13px] text-neutral-800 dark:text-neutral-200">
@@ -359,16 +359,189 @@ export const GroupsView: React.FC<GroupsViewProps> = ({
                         type="button"
                         onClick={() => onDeleteGroupPost(activeGroup.id, post.id)}
                         className="p-1.5 rounded-lg text-neutral-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 transition-colors cursor-pointer"
-                        title="Delete post"
+                        title="Deal Post"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     )}
                   </div>
 
-                  <p className="text-xs sm:text-[13.5px] text-neutral-800 dark:text-neutral-200 leading-relaxed whitespace-pre-line">
-                    {post.content}
-                  </p>
+                  {post.title && (
+                    <h3 className="text-base sm:text-[17px] font-bold text-neutral-900 dark:text-white leading-snug tracking-tight">
+                      {post.title}
+                    </h3>
+                  )}
+
+                  {post.categoryTag && (
+                    <div className="text-xs font-medium text-[#B87A00] dark:text-[#FFC928]">
+                      {post.categoryTag}
+                    </div>
+                  )}
+
+                  {post.content && (
+                    <p className="text-xs sm:text-[13.5px] text-neutral-800 dark:text-neutral-200 leading-relaxed whitespace-pre-line">
+                      {post.content}
+                    </p>
+                  )}
+
+                  {/* Poll Attachment */}
+                  {post.poll && (
+                    <div className="p-4 rounded-2xl border border-slate-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/50 space-y-3">
+                      {(() => {
+                        const actualTotal = post.poll.options.reduce((sum, opt) => sum + opt.votes, 0);
+                        const divisor = Math.max(1, actualTotal);
+                        const hasVoted = Boolean(post.poll.userVotedOptionId);
+                        const timeStatus = getPollTimeStatus(post.poll.endsAt, post.poll.durationLabel);
+                        const isExpired = Boolean(timeStatus?.isExpired);
+                        const showResults = hasVoted || isExpired;
+                        return (
+                          <>
+                            <div className="flex items-center justify-between gap-2 text-xs text-neutral-500">
+                              <span className="flex items-center gap-1.5 font-semibold text-[#B87A00] dark:text-[#FFC928]">
+                                <BarChart2 className="w-3.5 h-3.5" />
+                                <span>Group Poll</span>
+                              </span>
+                              <div className="flex items-center gap-2 shrink-0">
+                                {timeStatus && (
+                                  <span
+                                    className={`inline-flex items-center gap-1 font-medium ${
+                                      isExpired ? 'text-red-500 dark:text-red-400' : 'text-neutral-500 dark:text-neutral-400'
+                                    }`}
+                                  >
+                                    <Clock className="w-3 h-3" />
+                                    <span>{timeStatus.label}</span>
+                                  </span>
+                                )}
+                                {timeStatus && <span className="text-neutral-300 dark:text-neutral-700">·</span>}
+                                <span className="tabular-nums">{actualTotal} votes</span>
+                              </div>
+                            </div>
+
+                            <h4 className="text-sm font-bold text-neutral-900 dark:text-white">
+                              {post.poll.question}
+                            </h4>
+
+                            <div className="space-y-2 pt-1">
+                              {post.poll.options.map((option) => {
+                                const percent = Math.round((option.votes / divisor) * 100);
+                                const isSelected = post.poll?.userVotedOptionId === option.id;
+                                return (
+                                  <button
+                                    key={option.id}
+                                    type="button"
+                                    onClick={() => onVoteGroupPoll(activeGroup.id, post.id, option.id)}
+                                    disabled={showResults}
+                                    className={`relative w-full text-left p-3 rounded-xl border text-xs transition-all overflow-hidden ${
+                                      isSelected
+                                        ? 'border-[#FFC928] bg-[#FFC928]/10'
+                                        : 'border-slate-200 dark:border-neutral-700 bg-white dark:bg-[#12161D] hover:border-neutral-400'
+                                    } ${showResults ? 'cursor-default' : 'cursor-pointer'}`}
+                                  >
+                                    {showResults && (
+                                      <div
+                                        className="absolute inset-y-0 left-0 bg-[#FFC928]/25 dark:bg-[#FFC928]/20 transition-all duration-500"
+                                        style={{ width: `${percent}%` }}
+                                      />
+                                    )}
+                                    <div className="relative flex items-center justify-between gap-2">
+                                      <div className="flex items-center gap-2 min-w-0">
+                                        <span
+                                          className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 ${
+                                            isSelected ? 'border-[#FFC928] bg-[#FFC928]' : 'border-neutral-400'
+                                          }`}
+                                        >
+                                          {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-neutral-950" />}
+                                        </span>
+                                        <span className="font-semibold text-neutral-900 dark:text-white truncate">
+                                          {option.text}
+                                        </span>
+                                      </div>
+                                      {showResults && (
+                                        <span className="font-bold text-neutral-600 dark:text-neutral-300 tabular-nums shrink-0">
+                                          {percent}%
+                                        </span>
+                                      )}
+                                    </div>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </>
+                        );
+                      })()}
+                    </div>
+                  )}
+
+                  {/* Code Demo Attachment */}
+                  {post.codeData && (
+                    <div className="rounded-2xl overflow-hidden border border-slate-200 dark:border-neutral-800 bg-[#0C1017] text-neutral-100">
+                      <div className="flex items-center justify-between px-4 py-2.5 bg-[#121824] border-b border-neutral-800 text-xs">
+                        <div className="flex items-center gap-2">
+                          <Code2 className="w-4 h-4 text-teal-400" />
+                          <span className="font-mono text-neutral-300 font-semibold">
+                            {post.codeData.filename || 'snippet.ts'}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-md bg-teal-500/20 text-teal-300 font-mono text-[10px]">
+                            {post.codeData.language}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyGroupCode(post.id, post.codeData?.code || '')}
+                          className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-neutral-300 hover:text-white hover:bg-neutral-800 transition-colors cursor-pointer text-xs"
+                        >
+                          {copiedCodePostId === post.id ? (
+                            <>
+                              <Check className="w-3.5 h-3.5 text-emerald-400" />
+                              <span className="text-emerald-400 font-medium">Copied</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3.5 h-3.5" />
+                              <span>Copy</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                      <pre className="p-4 font-mono text-xs overflow-x-auto text-emerald-300 leading-relaxed bg-[#0C1017]">
+                        <code>{post.codeData.code}</code>
+                      </pre>
+                    </div>
+                  )}
+
+                  {/* Photo / Video Attachment */}
+                  {post.mediaUrl && (
+                    <div className="relative rounded-xl overflow-hidden bg-neutral-100 dark:bg-neutral-900 border border-slate-200/80 dark:border-neutral-800">
+                      {post.mediaType === 'video' ||
+                      post.mediaUrl.match(/\.(mp4|webm|mov|ogg)($|\?)/i) ||
+                      post.mediaUrl.startsWith('data:video/') ||
+                      post.mediaUrl.startsWith('blob:') ? (
+                        <video
+                          src={post.mediaUrl}
+                          controls
+                          playsInline
+                          preload="metadata"
+                          className="w-full max-h-[500px] bg-black rounded-xl object-contain"
+                        />
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setLightboxImage({ url: post.mediaUrl!, authorName: post.author.name })
+                          }
+                          className="block w-full cursor-zoom-in"
+                        >
+                          <img
+                            src={post.mediaUrl}
+                            alt="Group post media"
+                            referrerPolicy="no-referrer"
+                            loading="lazy"
+                            className="w-full max-h-[500px] object-cover"
+                          />
+                        </button>
+                      )}
+                    </div>
+                  )}
 
                   <div className="flex items-center gap-5 pt-2 border-t border-slate-100 dark:border-neutral-800/80 text-xs text-neutral-500 dark:text-neutral-400">
                     <button
@@ -405,6 +578,41 @@ export const GroupsView: React.FC<GroupsViewProps> = ({
             </div>
           )}
         </div>
+
+        {/* Rich Post Creation Modal (shared with Home Feed) */}
+        <CreatePostModal
+          isOpen={isComposerOpen}
+          onClose={() => setIsComposerOpen(false)}
+          currentUser={currentUser}
+          onPublish={handlePublishGroupPost}
+          initialMode={composerMode}
+          contextLabel={`Post to ${activeGroup.name}`}
+        />
+
+        {/* Full-screen Image Lightbox */}
+        {lightboxImage &&
+          createPortal(
+            <div
+              className="fixed inset-0 z-[120] flex items-center justify-center bg-black/85 backdrop-blur-xs p-4"
+              onClick={() => setLightboxImage(null)}
+            >
+              <button
+                type="button"
+                onClick={() => setLightboxImage(null)}
+                className="absolute top-4 right-4 p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
+                aria-label="Close preview"
+              >
+                <X className="w-5 h-5" />
+              </button>
+              <img
+                src={lightboxImage.url}
+                alt={`Shared by ${lightboxImage.authorName}`}
+                className="max-w-full max-h-[88vh] rounded-2xl object-contain shadow-2xl"
+                onClick={(e) => e.stopPropagation()}
+              />
+            </div>,
+            document.body
+          )}
       </div>
     );
   }

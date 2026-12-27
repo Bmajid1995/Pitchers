@@ -17,6 +17,7 @@ interface ArticlesViewProps {
   onToggleSaveArticle?: (articleId: string) => void;
   clappedArticles?: Record<string, number>;
   onClap?: (articleId: string, initialClaps: number) => void;
+  onShareArticle?: (article: Article) => void;
   onToast?: (msg: string) => void;
 }
 
@@ -32,6 +33,7 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({
   onToggleSaveArticle: propOnToggleSaveArticle,
   clappedArticles: propClappedArticles,
   onClap: propOnClap,
+  onShareArticle,
   onToast,
 }) => {
   const [internalCategory, setInternalCategory] = useState<string>('All');
@@ -117,6 +119,7 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({
         onToggleSave={toggleSave}
         clapsCount={activeClaps}
         onClap={handleClap}
+        onShareArticle={onShareArticle}
         onToast={onToast}
       />
     );

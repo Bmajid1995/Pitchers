@@ -151,6 +151,7 @@ export default function App() {
   const [createInitialText, setCreateInitialText] = useState<string | undefined>();
   const [sharingPost, setSharingPost] = useState<Post | null>(null);
   const [sharingEvent, setSharingEvent] = useState<PitchEvent | null>(null);
+  const [sharingArticle, setSharingArticle] = useState<Article | null>(null);
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [repostingPost, setRepostingPost] = useState<Post | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -410,14 +411,16 @@ export default function App() {
     text: string, 
     replyToCommentId?: string, 
     replyToUser?: string,
-    imageUrl?: string
+    imageUrl?: string,
+    authorOverride?: User
   ) => {
+    const commentAuthor = authorOverride || currentUser;
     const updated = posts.map((p) => {
       if (p.id === postId) {
         if (replyToCommentId) {
           const newReply: CommentReply = {
             id: `rep_${Date.now()}`,
-            author: currentUser,
+            author: commentAuthor,
             createdAt: 'Just now',
             content: text,
             likesCount: 0,
@@ -441,7 +444,7 @@ export default function App() {
         } else {
           const newComment: Comment = {
             id: `c_${Date.now()}`,
-            author: currentUser,
+            author: commentAuthor,
             createdAt: 'Just now',
             content: text,
             likesCount: 0,
@@ -639,6 +642,115 @@ export default function App() {
     });
     setJobs(updated);
     saveStoredJobs(updated);
+  };
+
+  const handleOpenJobFromPost = (source: Post | RepostSnapshot) => {
+    const jobData = source.jobData;
+    if (!jobData) return;
+
+    const targetTitle = jobData.title.trim().toLowerCase();
+    const targetCompany = jobData.company.trim().toLowerCase();
+    const matched = jobs.find(
+      (j) =>
+        (j.title.trim().toLowerCase() === targetTitle &&
+          j.company.trim().toLowerCase() === targetCompany) ||
+        j.title.trim().toLowerCase() === targetTitle
+    );
+
+    let targetJobId: string;
+    if (matched) {
+      targetJobId = matched.id;
+    } else {
+      targetJobId = `job_post_${source.id}`;
+      const alreadyAdded = jobs.some((j) => j.id === targetJobId);
+      if (!alreadyAdded) {
+        const rawType = (jobData.type || '').toLowerCase();
+        const normalizedType: Job['type'] = rawType.includes('contract')
+          ? 'Contract'
+          : rawType.includes('remote')
+          ? 'Remote'
+          : rawType.includes('hybrid')
+          ? 'Hybrid'
+          : 'Full-time';
+        const derivedJob: Job = {
+          id: targetJobId,
+          title: jobData.title,
+          company: jobData.company,
+          location: jobData.location || 'Remote',
+          type: normalizedType,
+          salary: jobData.salary || 'Competitive + Equity',
+          postedAt: source.createdAt || 'Recently',
+          description: source.content || `Open role for ${jobData.title} at ${jobData.company}.`,
+          aboutRole: source.content || `Join ${jobData.company} as a ${jobData.title}.`,
+          tags: [normalizedType, jobData.company].filter(Boolean),
+          applicantsCount: 0,
+          isApplied: false,
+          isSaved: false,
+        };
+        setJobs((prev) => (prev.some((j) => j.id === targetJobId) ? prev : [derivedJob, ...prev]));
+      }
+    }
+
+    setIsCreateModalOpen(false);
+    setIsCreateStartupModalOpen(false);
+    setIsHeaderEditProfileOpen(false);
+    setSharingPost(null);
+    setSharingEvent(null);
+    setSelectedEventId(null);
+    if (currentView !== 'jobs') {
+      setPreviousView(currentView);
+    }
+    setInitialJobIdForJobsView(targetJobId);
+    setCurrentView('jobs');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleOpenEventFromPost = (source: Post | RepostSnapshot) => {
+    const eventData = source.eventData;
+    if (!eventData) return;
+
+    const targetTitle = eventData.title.trim().toLowerCase();
+    const matched = events.find((e) => e.title.trim().toLowerCase() === targetTitle);
+
+    let targetEventId: string;
+    if (matched) {
+      targetEventId = matched.id;
+    } else {
+      targetEventId = `evt_post_${source.id}`;
+      const alreadyAdded = events.some((e) => e.id === targetEventId);
+      if (!alreadyAdded) {
+        const derivedEvent: PitchEvent = {
+          id: targetEventId,
+          title: eventData.title,
+          organizer: source.author,
+          date: eventData.date,
+          time: eventData.time,
+          location: eventData.location,
+          isVirtual: Boolean(eventData.isVirtual),
+          attendeesCount: eventData.attendeesCount || 1,
+          isAttending: Boolean(eventData.isAttending),
+          coverImage: source.mediaType === 'image' ? source.mediaUrl : undefined,
+          category: 'Community Event',
+          description: source.content || `Join ${source.author.name} for ${eventData.title}.`,
+        };
+        setEvents((prev) =>
+          prev.some((e) => e.id === targetEventId) ? prev : [derivedEvent, ...prev]
+        );
+      }
+    }
+
+    setIsCreateModalOpen(false);
+    setIsCreateStartupModalOpen(false);
+    setIsHeaderEditProfileOpen(false);
+    setSharingPost(null);
+    setSharingEvent(null);
+    setInitialJobIdForJobsView(undefined);
+    if (currentView !== 'events') {
+      setPreviousView(currentView);
+    }
+    setSelectedEventId(targetEventId);
+    setCurrentView('events');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleToggleFollowProject = (projectId: string) => {
@@ -929,15 +1041,24 @@ export default function App() {
     showToast(joinedNow ? `Joined ${targetName}` : `Left ${targetName}`);
   };
 
-  const handleAddGroupPost = (groupId: string, content: string) => {
+  const handleAddGroupPost = (groupId: string, postInput: string | Partial<Post>) => {
+    const payload: Partial<Post> = typeof postInput === 'string' ? { content: postInput } : postInput;
     const newPost: GroupPost = {
       id: `gp_${Date.now()}`,
       author: currentUser,
-      content,
+      content: payload.content || '',
       createdAt: 'Just now',
       likesCount: 0,
       isLiked: false,
       commentsCount: 0,
+      title: payload.title,
+      categoryTag: payload.categoryTag,
+      isEditorial: payload.isEditorial,
+      postType: payload.postType,
+      mediaUrl: payload.mediaUrl,
+      mediaType: payload.mediaType,
+      poll: payload.poll,
+      codeData: payload.codeData,
     };
     const updated = groups.map((g) =>
       g.id === groupId
@@ -947,6 +1068,35 @@ export default function App() {
     setGroups(updated);
     saveStoredGroups(updated);
     showToast('Posted to group');
+  };
+
+  const handleVoteGroupPoll = (groupId: string, postId: string, optionId: string) => {
+    const updated = groups.map((g) => {
+      if (g.id !== groupId) return g;
+      return {
+        ...g,
+        posts: g.posts.map((p) => {
+          if (p.id !== postId || !p.poll || p.poll.userVotedOptionId) return p;
+          if (p.poll.endsAt && new Date(p.poll.endsAt).getTime() <= Date.now()) return p;
+          const nextOptions = p.poll.options.map((opt) =>
+            opt.id === optionId ? { ...opt, votes: opt.votes + 1 } : opt
+          );
+          const nextTotal = nextOptions.reduce((sum, opt) => sum + opt.votes, 0);
+          return {
+            ...p,
+            poll: {
+              ...p.poll,
+              options: nextOptions,
+              totalVotes: nextTotal,
+              userVotedOptionId: optionId,
+            },
+          };
+        }),
+      };
+    });
+    setGroups(updated);
+    saveStoredGroups(updated);
+    showToast('Your vote has been recorded!');
   };
 
   const handleToggleLikeGroupPost = (groupId: string, postId: string) => {
@@ -977,7 +1127,7 @@ export default function App() {
     );
     setGroups(updated);
     saveStoredGroups(updated);
-    showToast('Group post deleted');
+    showToast('Group pitch deleted');
   };
 
   const unreadMessagesCount = conversations.reduce((acc, c) => acc + c.unreadCount, 0);
@@ -1169,6 +1319,10 @@ export default function App() {
             onDeletePost={handleDeletePost}
             onAuthorClick={handleUserClick}
             onHashtagClick={handleHashtagClick}
+            onSendCandidateMessage={(recipient, subject, body) => {
+              handleCreateMailThread([recipient], subject, body);
+              showToast(`Message sent to ${recipient.name}'s mail inbox`);
+            }}
           />
         </main>
       ) : (
@@ -1240,6 +1394,8 @@ export default function App() {
                     onDelete={handleDeletePost}
                     onAuthorClick={handleUserClick}
                     onHashtagClick={handleHashtagClick}
+                    onOpenJob={handleOpenJobFromPost}
+                    onOpenEvent={handleOpenEventFromPost}
                     onToast={showToast}
                     availableUsers={Object.values(MOCK_USERS)}
                   />
@@ -1261,6 +1417,7 @@ export default function App() {
               onToggleSaveArticle={handleToggleSaveArticle}
               clappedArticles={clappedArticles}
               onClap={handleClapArticle}
+              onShareArticle={setSharingArticle}
               onToast={showToast}
             />
           )}
@@ -1396,6 +1553,8 @@ export default function App() {
               onDeletePost={handleDeletePost}
               onUserClick={handleUserClick}
               onHashtagClick={handleHashtagClick}
+              onOpenJob={handleOpenJobFromPost}
+              onOpenEvent={handleOpenEventFromPost}
               onSelectArticle={(art) => {
                 setActiveArticleForReader(art);
                 setCurrentView('articles');
@@ -1425,6 +1584,8 @@ export default function App() {
               onShare={setSharingPost}
               onDelete={handleDeletePost}
               onAuthorClick={handleUserClick}
+              onOpenJob={handleOpenJobFromPost}
+              onOpenEvent={handleOpenEventFromPost}
               onCreatePostWithTag={(tag) => {
                 setCreateInitialMode('photo');
                 setCreateInitialText(`\n\n#${tag} `);
@@ -1443,6 +1604,7 @@ export default function App() {
               onToggleJoinGroup={handleToggleJoinGroup}
               onAddGroupPost={handleAddGroupPost}
               onToggleLikeGroupPost={handleToggleLikeGroupPost}
+              onVoteGroupPoll={handleVoteGroupPoll}
               onDeleteGroupPost={handleDeleteGroupPost}
               onUserClick={handleUserClick}
               onToast={showToast}
@@ -1616,7 +1778,9 @@ export default function App() {
         customUrl={sharingEvent ? `${window.location.origin}/#event-${sharingEvent.id}` : undefined}
         linkLabel="Direct Event Link"
         repostLabel="Repost Event"
-        onRepost={() => {
+        showCommentBox
+        commentPlaceholder="Add a comment or invite note about this event..."
+        onRepost={(_, comment) => {
           if (!sharingEvent) return;
           const eventAsPost: Post = {
             id: `event_share_${sharingEvent.id}`,
@@ -1644,12 +1808,94 @@ export default function App() {
             comments: [],
           };
           setSharingEvent(null);
-          setRepostingPost(eventAsPost);
+          if (comment) {
+            handleConfirmRepost(eventAsPost, comment, 'quote');
+          } else {
+            setRepostingPost(eventAsPost);
+          }
         }}
-        onShareToMessages={() => {
+        onShareToMessages={(_, comment) => {
           if (!sharingEvent) return;
           handleSelectView('messages');
-          showToast(`Prepared event invite for "${sharingEvent.title}"`);
+          showToast(
+            comment
+              ? `Prepared event invite for "${sharingEvent.title}" with your comment`
+              : `Prepared event invite for "${sharingEvent.title}"`
+          );
+        }}
+      />
+
+      {/* Share Article Modal (with optional comment box) */}
+      <ShareModal
+        post={
+          sharingArticle
+            ? {
+                id: sharingArticle.id,
+                author: sharingArticle.author,
+                createdAt: sharingArticle.publishedAt,
+                title: sharingArticle.title,
+                content: sharingArticle.excerpt || sharingArticle.subtitle,
+                categoryTag: `📝 ${sharingArticle.category} · ${sharingArticle.readTime}`,
+                isEditorial: true,
+                postType: 'article',
+                mediaUrl: sharingArticle.coverImage,
+                mediaType: sharingArticle.coverImage ? 'image' : undefined,
+                likesCount: 0,
+                isLiked: false,
+                commentsCount: 0,
+                repostsCount: 0,
+                isReposted: false,
+                isBookmarked: false,
+                comments: [],
+              }
+            : null
+        }
+        isOpen={Boolean(sharingArticle)}
+        onClose={() => setSharingArticle(null)}
+        onToast={showToast}
+        modalTitle="Share this Article"
+        modalSubtitle="Share with a comment on Pitchers or across social media"
+        customUrl={sharingArticle ? `${window.location.origin}/#article-${sharingArticle.id}` : undefined}
+        linkLabel="Direct Article Link"
+        repostLabel="Repost Article"
+        showCommentBox
+        commentPlaceholder="Add a comment or key takeaway about this article..."
+        onRepost={(_, comment) => {
+          if (!sharingArticle) return;
+          const articleAsPost: Post = {
+            id: `article_share_${sharingArticle.id}`,
+            author: sharingArticle.author,
+            createdAt: sharingArticle.publishedAt,
+            title: sharingArticle.title,
+            content: sharingArticle.excerpt || sharingArticle.subtitle,
+            categoryTag: `📝 ${sharingArticle.category} · ${sharingArticle.readTime}`,
+            isEditorial: true,
+            postType: 'article',
+            mediaUrl: sharingArticle.coverImage,
+            mediaType: sharingArticle.coverImage ? 'image' : undefined,
+            likesCount: 0,
+            isLiked: false,
+            commentsCount: 0,
+            repostsCount: 0,
+            isReposted: false,
+            isBookmarked: false,
+            comments: [],
+          };
+          setSharingArticle(null);
+          if (comment) {
+            handleConfirmRepost(articleAsPost, comment, 'quote');
+          } else {
+            setRepostingPost(articleAsPost);
+          }
+        }}
+        onShareToMessages={(_, comment) => {
+          if (!sharingArticle) return;
+          handleSelectView('messages');
+          showToast(
+            comment
+              ? `Prepared article "${sharingArticle.title}" with your comment`
+              : `Prepared article "${sharingArticle.title}" to share`
+          );
         }}
       />
 
